@@ -33,6 +33,8 @@ class Indexer:
         repository_id: str,
         file_path: str,
         content: str,
+        chunker_version: str | None = None,
+        embedding_model: str | None = None,
     ) -> bool:
 
         metadata = self.metadata_store.load()
@@ -63,39 +65,47 @@ class Indexer:
             "hash"
         )
 
-        return current_hash != stored_hash
+        if current_hash != stored_hash:
+            return True
+
+        if (
+            chunker_version is not None
+            and file_metadata.get("chunker_version") != chunker_version
+        ):
+            return True
+
+        if (
+            embedding_model is not None
+            and file_metadata.get("embedding_model") != embedding_model
+        ):
+            return True
+
+        return False
 
     def mark_indexed(
         self,
         repository_id: str,
         file_path: str,
         content: str,
+        chunker_version: str | None = None,
+        embedding_model: str | None = None,
     ):
 
-        metadata = self.metadata_store.load()
-
-        repositories = metadata.setdefault(
-            "repositories",
-            {}
-        )
-
-        repository = repositories.setdefault(
-            repository_id,
-            {}
-        )
-
-        files = repository.setdefault(
-            "files",
-            {}
-        )
-
-        files[file_path] = {
+        file_entry = {
             "hash": self.calculate_file_hash(
                 content
             ),
             "indexed": True,
         }
 
-        self.metadata_store.save(
-            metadata
+        if chunker_version is not None:
+            file_entry["chunker_version"] = chunker_version
+
+        if embedding_model is not None:
+            file_entry["embedding_model"] = embedding_model
+
+        self.metadata_store.set_file(
+            repository_id=repository_id,
+            file_path=file_path,
+            file_entry=file_entry,
         )

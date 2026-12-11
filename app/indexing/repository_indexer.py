@@ -30,14 +30,42 @@ class RepositoryIndexer:
     ):
         file_path = str(code_file.path)
 
+        raw_version = getattr(
+            self.chunker,
+            "VERSION",
+            None,
+        )
+        chunker_version = (
+            raw_version
+            if isinstance(raw_version, str)
+            else None
+        )
+        raw_model = getattr(
+            self.embedding_service,
+            "model_name",
+            None,
+        )
+        embedding_model = (
+            raw_model
+            if isinstance(raw_model, str)
+            else None
+        )
+
         # -----------------------------------------
         # 1. Check whether file needs indexing
         # -----------------------------------------
 
+        should_index_kwargs = {
+            "repository_id": repository_id,
+            "file_path": file_path,
+            "content": code_file.content,
+            "embedding_model": embedding_model,
+        }
+        if chunker_version is not None:
+            should_index_kwargs["chunker_version"] = chunker_version
+
         if not self.indexer.should_index(
-            repository_id=repository_id,
-            file_path=file_path,
-            content=code_file.content,
+            **should_index_kwargs
         ):
             return {
                 "status": "skipped",
@@ -45,28 +73,29 @@ class RepositoryIndexer:
             }
 
         # -----------------------------------------
-        # 2. Remove old chunks
-        # -----------------------------------------
-
-        self.vector_store.delete_file(
-            repository_id=repository_id,
-            file_path=file_path,
-        )
-
-        # -----------------------------------------
-        # 3. Chunk
+        # 2. Chunk
         # -----------------------------------------
 
         chunks = self.chunker.create_chunks(
             code_file
         )
 
+        mark_kwargs = {
+            "repository_id": repository_id,
+            "file_path": file_path,
+            "content": code_file.content,
+            "embedding_model": embedding_model,
+        }
+        if chunker_version is not None:
+            mark_kwargs["chunker_version"] = chunker_version
+
         if not chunks:
-            self.indexer.mark_indexed(
+            self.vector_store.delete_stale_chunks(
                 repository_id=repository_id,
                 file_path=file_path,
-                content=code_file.content,
+                keep_count=0,
             )
+            self.indexer.mark_indexed(**mark_kwargs)
 
             return {
                 "status": "indexed",
@@ -75,7 +104,7 @@ class RepositoryIndexer:
             }
 
         # -----------------------------------------
-        # 4. Embed
+        # 3. Embed
         # -----------------------------------------
 
         texts = [
@@ -90,7 +119,7 @@ class RepositoryIndexer:
         )
 
         # -----------------------------------------
-        # 5. Create Qdrant points
+        # 4. Create Qdrant points
         # -----------------------------------------
 
         file_hash = (
@@ -137,22 +166,24 @@ class RepositoryIndexer:
             )
 
         # -----------------------------------------
-        # 6. Store vectors
+        # 5. Upsert new points, then delete stale tail chunks
         # -----------------------------------------
 
         self.vector_store.add_points(
             points
         )
 
-        # -----------------------------------------
-        # 7. Only now mark indexed
-        # -----------------------------------------
-
-        self.indexer.mark_indexed(
+        self.vector_store.delete_stale_chunks(
             repository_id=repository_id,
             file_path=file_path,
-            content=code_file.content,
+            keep_count=len(chunks),
         )
+
+        # -----------------------------------------
+        # 6. Only now mark indexed
+        # -----------------------------------------
+
+        self.indexer.mark_indexed(**mark_kwargs)
 
         return {
             "status": "indexed",

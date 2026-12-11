@@ -115,11 +115,12 @@ class RetrievalService:
                 vector_store=self.vector_store,
                 chunks=chunks,
                 reranker=self.reranker,
+                repository_id=repository_id,
             )
         )
 
         relevance_gate = RelevanceGate(
-            threshold=0.0
+            threshold=-5.0
         )
 
         context_builder = ContextBuilder()
@@ -191,11 +192,12 @@ def build_pipeline(
             vector_store=self.vector_store,
             chunks=chunks,
             reranker=self.reranker,
+            repository_id=repository_id,
         )
     )
 
     relevance_gate = RelevanceGate(
-        threshold=0.0
+        threshold=-5.0
     )
 
     context_builder = ContextBuilder()

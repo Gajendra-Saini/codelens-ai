@@ -11,6 +11,7 @@ from qdrant_client.models import (
     MatchValue,
     PayloadSchemaType,
     PointStruct,
+    Range,
     VectorParams,
 )
 
@@ -55,6 +56,16 @@ class QdrantVectorStore:
             field_schema=PayloadSchemaType.KEYWORD,
         )
 
+        info = self.client.get_collection(
+            collection_name=self.collection_name
+        )
+        if "chunk_index" not in (info.payload_schema or {}):
+            self.client.create_payload_index(
+                collection_name=self.collection_name,
+                field_name="chunk_index",
+                field_schema=PayloadSchemaType.INTEGER,
+            )
+
     def add_points(
         self,
         points: list[PointStruct],
@@ -68,6 +79,7 @@ class QdrantVectorStore:
         self,
         query_vector,
         limit: int = 5,
+        repository_id: str | None = None,
     ):
         query = (
             query_vector.tolist()
@@ -75,13 +87,59 @@ class QdrantVectorStore:
             else query_vector
         )
 
+        query_filter = None
+        if repository_id is not None:
+            query_filter = Filter(
+                must=[
+                    FieldCondition(
+                        key="repository_id",
+                        match=MatchValue(
+                            value=str(repository_id)
+                        ),
+                    )
+                ]
+            )
+
         results = self.client.query_points(
             collection_name=self.collection_name,
             query=query,
+            query_filter=query_filter,
             limit=limit,
         )
 
         return results.points
+
+    def delete_stale_chunks(
+        self,
+        repository_id: str,
+        file_path: str,
+        keep_count: int,
+    ):
+        self.client.delete(
+            collection_name=self.collection_name,
+            points_selector=Filter(
+                must=[
+                    FieldCondition(
+                        key="repository_id",
+                        match=MatchValue(
+                            value=repository_id
+                        ),
+                    ),
+                    FieldCondition(
+                        key="path",
+                        match=MatchValue(
+                            value=file_path
+                        ),
+                    ),
+                    FieldCondition(
+                        key="chunk_index",
+                        range=Range(
+                            gte=keep_count
+                        ),
+                    ),
+                ]
+            ),
+        )
 
     def delete_file(
         self,

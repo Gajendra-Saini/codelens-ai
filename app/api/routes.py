@@ -20,6 +20,7 @@ from app.core.exceptions import (
     GenerationUnavailableError,
     InvalidRepositoryUrlError,
     RepositoryCloneError,
+    RepositoryIndexingInProgressError,
     RepositoryNotFoundError,
 )
 
@@ -41,10 +42,17 @@ def index_repository(
     service: RepositoryIndexingService = Depends(
         get_repository_indexing_service
     ),
+    retrieval_service=Depends(
+        get_retrieval_service
+    ),
 ):
     try:
         result = service.index_repository(
             request.repo_url
+        )
+
+        retrieval_service.invalidate_repository(
+            result["repository_id"]
         )
 
         return result
@@ -58,6 +66,12 @@ def index_repository(
     except RepositoryCloneError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+    except RepositoryIndexingInProgressError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
             detail=str(exc),
         ) from exc
 

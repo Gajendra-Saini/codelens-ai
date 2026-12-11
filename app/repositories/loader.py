@@ -1,11 +1,13 @@
+import os
 from pathlib import Path
 import subprocess
 import shutil
 from urllib.parse import urlparse, urlunparse
 from uuid import UUID, uuid5
 
+from app.core.config import settings
 from app.repositories.models import CodeFile, Repository
-from app.repositories.validator import is_valid_git_url
+from app.repositories.validator import validate_git_url
 from app.repositories.languages import LANGUAGE_BY_EXTENSION
 from app.core.exceptions import (
     InvalidRepositoryUrlError,
@@ -15,17 +17,32 @@ from app.core.exceptions import (
 
 IGNORED_DIRECTORIES = {
     ".git",
-    "__pycache__",
+    "node_modules",
     ".venv",
     "venv",
-    "node_modules",
+    "__pycache__",
+    "dist",
+    "build",
+    "storage",
     ".pytest_cache",
 }
 
+MAX_FILE_SIZE_BYTES = 200 * 1024
 
-SUPPORTED_EXTENSIONS = {
-    ".txt",
+LOCK_FILE_NAMES = {
+    "package-lock.json",
+    "yarn.lock",
+    "pnpm-lock.yaml",
+    "poetry.lock",
+    "cargo.lock",
+    "gemfile.lock",
+    "composer.lock",
 }
+
+SUPPORTED_EXTENSIONS = set(LANGUAGE_BY_EXTENSION)
+
+CLONE_TIMEOUT_SECONDS = 120
+PULL_TIMEOUT_SECONDS = 60
 
 
 class RepositoryLoader:
@@ -33,6 +50,7 @@ class RepositoryLoader:
     def __init__(
         self,
         storage_dir: str = "storage",
+        max_repo_size_bytes: int | None = None,
     ):
         self.storage_dir = Path(
             storage_dir
@@ -43,6 +61,18 @@ class RepositoryLoader:
             exist_ok=True,
         )
 
+        self.max_repo_size_bytes = (
+            max_repo_size_bytes
+            if max_repo_size_bytes is not None
+            else settings.max_repo_size_mb * 1024 * 1024
+        )
+
+        self.skipped_counts = {
+            "too_large": 0,
+            "lock_file": 0,
+            "invalid_utf8": 0,
+        }
+
     def _normalize_repo_url(
         self,
         repo_url: str,
@@ -50,7 +80,7 @@ class RepositoryLoader:
 
         parsed = urlparse(repo_url)
 
-        path = parsed.path.strip("/")
+        path = parsed.path.strip("/").lower()
 
         if path.endswith(".git"):
             path = path[:-4]
@@ -84,17 +114,54 @@ class RepositoryLoader:
             normalized_url,
         )
 
+    def _git_env(self) -> dict[str, str]:
+        return {
+            **os.environ,
+            "GIT_TERMINAL_PROMPT": "0",
+        }
+
+    def _format_git_failure(
+        self,
+        action: str,
+        stderr: str,
+    ) -> str:
+        lower = stderr.lower()
+        if any(
+            marker in lower
+            for marker in (
+                "not found",
+                "could not read username",
+                "authentication failed",
+                "terminal prompts disabled",
+                "repository not found",
+                "403",
+                "404",
+            )
+        ):
+            return "Repository not found, or it is private."
+
+        detail = (
+            stderr.strip()
+            or "Remote is unreachable or local branch diverged."
+        )
+        return f"Failed to {action} repository: {detail}"
+
+    def _get_directory_size_bytes(
+        self,
+        directory: Path,
+    ) -> int:
+        return sum(
+            path.stat().st_size
+            for path in directory.rglob("*")
+            if path.is_file()
+        )
+
     def clone(
         self,
         repo_url: str,
     ):
 
-        if not is_valid_git_url(
-            repo_url
-        ):
-            raise InvalidRepositoryUrlError(
-                "Invalid GitHub repository URL."
-            )
+        validate_git_url(repo_url)
 
         repo_id = (
             self._get_repository_id(
@@ -107,6 +174,8 @@ class RepositoryLoader:
             / str(repo_id)
         )
 
+        git_env = self._git_env()
+
         if destination_path.exists():
 
             if not (
@@ -118,36 +187,58 @@ class RepositoryLoader:
                     "but is not a Git repository."
                 )
 
-            result = subprocess.run(
-                [
-                    "git",
-                    "-C",
-                    str(destination_path),
-                    "pull",
-                    "--ff-only",
-                ],
-                capture_output=True,
-                text=True,
-            )
+            try:
+                result = subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(destination_path),
+                        "pull",
+                        "--ff-only",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=PULL_TIMEOUT_SECONDS,
+                    env=git_env,
+                )
+            except subprocess.TimeoutExpired as exc:
+                raise RepositoryCloneError(
+                    f"Repository pull timed out after {PULL_TIMEOUT_SECONDS}s."
+                ) from exc
 
             if result.returncode != 0:
-
                 raise RepositoryCloneError(
-                    "Failed to update repository."
+                    self._format_git_failure(
+                        "pull",
+                        result.stderr,
+                    )
                 )
 
         else:
 
-            result = subprocess.run(
-                [
-                    "git",
-                    "clone",
-                    repo_url,
-                    str(destination_path),
-                ],
-                capture_output=True,
-                text=True,
-            )
+            try:
+                result = subprocess.run(
+                    [
+                        "git",
+                        "clone",
+                        "--depth",
+                        "1",
+                        repo_url,
+                        str(destination_path),
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=CLONE_TIMEOUT_SECONDS,
+                    env=git_env,
+                )
+            except subprocess.TimeoutExpired as exc:
+                shutil.rmtree(
+                    destination_path,
+                    ignore_errors=True,
+                )
+                raise RepositoryCloneError(
+                    f"Repository clone timed out after {CLONE_TIMEOUT_SECONDS}s."
+                ) from exc
 
             if result.returncode != 0:
 
@@ -157,7 +248,24 @@ class RepositoryLoader:
                 )
 
                 raise RepositoryCloneError(
-                    "Failed to clone repository."
+                    self._format_git_failure(
+                        "clone",
+                        result.stderr,
+                    )
+                )
+
+            # Size check runs after the download completes.
+            repo_size = self._get_directory_size_bytes(
+                destination_path
+            )
+            if repo_size > self.max_repo_size_bytes:
+                shutil.rmtree(
+                    destination_path,
+                    ignore_errors=True,
+                )
+                limit_mb = self.max_repo_size_bytes // (1024 * 1024)
+                raise RepositoryCloneError(
+                    f"Repository exceeds the maximum allowed size of {limit_mb} MB."
                 )
 
         return Repository(
@@ -165,25 +273,48 @@ class RepositoryLoader:
             path=destination_path,
         )
 
+    def _is_lock_file(self, path: Path) -> bool:
+
+        name = path.name.lower()
+
+        return (
+            name in LOCK_FILE_NAMES
+            or name.endswith(".lock")
+        )
+
     def discover_files(
         self,
         repository: Repository,
     ) -> list[Path]:
 
+        self.skipped_counts["too_large"] = 0
+        self.skipped_counts["lock_file"] = 0
+
         files = []
 
         for path in repository.path.rglob("*"):
 
-            if (
-                path.is_file()
-                and not any(
-                    part in IGNORED_DIRECTORIES
-                    for part in path.parts
-                )
-                and path.suffix.lower()
-                in SUPPORTED_EXTENSIONS
+            if not path.is_file():
+                continue
+
+            if any(
+                part in IGNORED_DIRECTORIES
+                for part in path.parts
             ):
-                files.append(path)
+                continue
+
+            if self._is_lock_file(path):
+                self.skipped_counts["lock_file"] += 1
+                continue
+
+            if path.suffix.lower() not in SUPPORTED_EXTENSIONS:
+                continue
+
+            if path.stat().st_size > MAX_FILE_SIZE_BYTES:
+                self.skipped_counts["too_large"] += 1
+                continue
+
+            files.append(path)
 
         return files
 
@@ -224,11 +355,19 @@ class RepositoryLoader:
         repository,
         file_paths,
     ):
+        self.skipped_counts["invalid_utf8"] = 0
 
-        return [
-            self.build_code_file(
-                repository,
-                file_path,
-            )
-            for file_path in file_paths
-        ]
+        code_files = []
+
+        for file_path in file_paths:
+            try:
+                code_files.append(
+                    self.build_code_file(
+                        repository,
+                        file_path,
+                    )
+                )
+            except UnicodeDecodeError:
+                self.skipped_counts["invalid_utf8"] += 1
+
+        return code_files

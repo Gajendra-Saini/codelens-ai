@@ -18,6 +18,10 @@ class RepositoryNotFoundError(RepositoryError):
     """Raised when a repository is not available locally."""
 
 
+class RepositoryIndexingInProgressError(RepositoryError):
+    """Raised when a repository is already being indexed."""
+
+
 class GenerationError(CodeLensError):
     """Base exception for generation-related errors."""
 

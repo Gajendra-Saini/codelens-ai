@@ -19,10 +19,12 @@ class Retriever:
         chunks,
         rrf=None,
         reranker=None,
+        repository_id: str | None = None,
     ):
         self.embedding_service = embedding_service
         self.vector_store = vector_store
         self.chunks = chunks
+        self.repository_id = repository_id
 
         self.rrf = rrf or ReciprocalRankFusion()
         self.reranker = reranker or CrossEncoderReranker()
@@ -110,6 +112,13 @@ class Retriever:
                 query
             )
         )
+
+        if self.repository_id is not None:
+            return self.vector_store.search(
+                query_vector,
+                limit=limit,
+                repository_id=self.repository_id,
+            )
 
         return self.vector_store.search(
             query_vector,
@@ -205,6 +214,7 @@ class Retriever:
                 self.chunk_lookup[chunk_id],
             )
             for chunk_id, score in rrf_results
+            if chunk_id in self.chunk_lookup
         ]
 
         # 5. Cross-encoder reranking
