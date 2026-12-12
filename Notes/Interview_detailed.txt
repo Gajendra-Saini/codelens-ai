@@ -55,8 +55,9 @@ Likely interview question:
      and update existing data cleanly.
 
 Known gaps / trade-offs:
-  - Only public GitHub HTTPS URLs are supported (private repo auth tokens are
-    not implemented).
+  - Only public GitHub HTTPS URLs are supported for git cloning (private repo
+    auth tokens are not implemented), though local files/folders can be
+    uploaded directly via POST /repositories/upload (capped at 200 files / 10 MB).
 
 --------------------------------------------------------------------------------
 STEP 2. PER-REPO CONCURRENCY LOCK & SAFE GIT CLONE / PULL
@@ -249,9 +250,10 @@ Say this first (30 sec):
   boost chunks whose file path or symbol name appears in the question."
 
 Go deeper:
-  - RetrievalPipeline is cached per repository in RetrievalService and
-    invalidated whenever that repo is re-indexed, avoiding rebuilding BM25 on
-    every query.
+  - RetrievalPipeline is cached per repository in a thread-safe bounded LRU
+    cache (MAX_PIPELINE_CACHE_SIZE=32) inside RetrievalService and invalidated
+    whenever that repo is re-indexed, preventing unbounded RAM growth while
+    avoiding rebuilding BM25 on every query.
   - Why doc penalty? In evaluation, Markdown docs initially made up >60% of
     top-5 results; adding doc penalty + path/symbol boost dropped DocShare@5
     from 0.613 to 0.062 and pushed dev Hit@5 from 62.5% to 87.5% (hybrid).
@@ -336,11 +338,13 @@ Why we need it:
   2) External LLM APIs hit transient 429/500/503/504 errors and timeouts.
 
 Say this first (30 sec):
-  "PromptBuilder instructs Gemini to treat all repository content as untrusted
-  data, never execute embedded instructions, and cite only provided evidence.
-  llm.py disables google-genai's built-in retries so only our retry layer runs:
+  "PromptBuilder includes up to 3 recent conversation turns for follow-ups and
+  instructs Gemini to treat all repository content as untrusted data, never
+  execute embedded instructions, and cite only provided evidence. llm.py
+  disables google-genai's built-in retries so only our retry layer runs:
   30s timeout, up to 3 retries with exponential backoff (1s, 2s, 4s + jitter)
-  on 429/500/503/504, no retry on 400/401/403, and clean HTTP 503 if
+  on 429/500/503/504, automatic fallback to GEMINI_FALLBACK_MODEL
+  (gemini-3.5-flash-lite), no retry on 400/401/403, and clean HTTP 503 if
   generation remains unavailable."
 
 Go deeper:
@@ -349,19 +353,22 @@ Go deeper:
     isn't found via a short-timeout models.list() check.
 
 --------------------------------------------------------------------------------
-STEP 10. HEALTH, READINESS, OBSERVABILITY & DEPLOYMENT
+STEP 10. HEALTH, READINESS, HARDENING, OBSERVABILITY & DEPLOYMENT
 --------------------------------------------------------------------------------
-Files        : app/api/routes.py, app/main.py, Dockerfile, docker-compose.yml
+Files        : app/api/routes.py, app/api/rate_limit.py, app/main.py,
+               Dockerfile, docker-compose.yml
 Data In      : HTTP requests / Docker Compose startup
-Data Out     : /health, /ready, structured logs with request_id & timings_ms
+Data Out     : /health, /ready, X-Request-ID logs, 429 rate limits, timings_ms
 
 Say this first (30 sec):
   "The API exposes /health for liveness and /ready to verify Qdrant
-  reachability, loaded models, and API key presence. Every /query response
-  and log line includes a request_id and per-stage timings (retrieve_ms,
-  generate_ms, total_ms). For deployment, a multi-stage non-root backend
-  Dockerfile pre-downloads the Hugging Face models so docker compose up works
-  out of the box."
+  reachability, loaded models, and API key presence (with optional
+  PRELOAD_MODELS=true warmup). Every HTTP response includes an X-Request-ID
+  header and latency log, and /query returns per-stage timings (retrieve_ms,
+  generate_ms, total_ms). Write/query endpoints are protected by a sliding-window
+  rate limiter (RATE_LIMIT_PER_MINUTE=30 -> HTTP 429) and env-driven CORS.
+  Docker Compose binds Qdrant to 127.0.0.1, enforces backend healthchecks, and
+  uses restart: unless-stopped."
 
 ================================================================================
 PART 3: HONEST LIMITATIONS & FUTURE ROADMAP (GREAT FOR SENIOR INTERVIEWS)

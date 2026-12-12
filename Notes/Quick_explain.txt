@@ -21,16 +21,19 @@ with exact file/symbol citations and prompt-injection defense.
 - Keyword Search  : rank-bm25 (splits snake_case & camelCase identifiers)
 - Fusion          : Reciprocal Rank Fusion (RRF, k=60) + doc penalty + path/symbol boost
 - Relevance Gate  : cross-encoder/ms-marco-MiniLM-L-6-v2 (RELEVANCE_THRESHOLD = -1.8)
-- LLM Generation  : Google Gemini via google-genai (30s timeout, 3x retry w/ backoff)
-- Frontend        : React + TypeScript + Vite + TanStack Router + Tailwind CSS
-- Deployment      : Docker + Docker Compose (qdrant, backend :8000, frontend :8080)
+- LLM Generation  : Google Gemini via google-genai (30s timeout, 3x retry w/ backoff + fallback model)
+- Frontend        : React + TypeScript + Vite + TanStack Start/Router + Tailwind CSS
+- Hardening       : Sliding-window rate limiter, bounded LRU pipeline cache, upload caps, X-Request-ID
+- Deployment      : Docker + Docker Compose (qdrant 127.0.0.1:6333, backend :8000 w/ healthcheck, frontend :8080)
 
 3. 10-STEP PIPELINE SUMMARY
 ---------------------------
 [INDEXING — Once per repo, incremental on re-index]
-Step 1. Validate & Normalize URL (validator.py, loader.py)
+Step 1. Validate & Normalize URL or Sanitize Uploads (validator.py, loader.py, schemas.py)
         -> Checks https://github.com/<owner>/<repo>, lowercases owner/repo,
            strips .git/slash, generates deterministic UUID v5 repository_id.
+        -> Or accepts direct file/folder uploads (/repositories/upload) with
+           path sanitization and MAX_UPLOAD_FILES=200 / MAX_UPLOAD_TOTAL_BYTES=10MB caps.
 Step 2. Per-Repo Lock & Safe Clone (repository_indexer_service.py, loader.py)
         -> Acquires per-repo lock (returns HTTP 409 if already indexing).
         -> Runs git clone --depth 1 (120s timeout) or git pull --ff-only (60s)
@@ -49,8 +52,10 @@ Step 5. Incremental Embed & Safe Write Order (repository_indexer.py, metadata.py
            tail chunks -> atomic metadata update (temp file + os.replace).
 
 [QUERYING — Every user question]
-Step 6. Input Validation & Hybrid Search (schemas.py, retriever.py, rrf.py)
-        -> Strips whitespace, enforces 1-1000 chars (422 otherwise).
+Step 6. Input Validation, Rate Limit & Hybrid Search (schemas.py, rate_limit.py, retriever.py, rrf.py)
+        -> Enforces sliding-window rate limit (RATE_LIMIT_PER_MINUTE=30 -> HTTP 429).
+        -> Strips whitespace, enforces 1-1000 chars (422 otherwise), optional 3-turn history.
+        -> Bounded LRU pipeline cache (MAX_PIPELINE_CACHE_SIZE=32).
         -> Dense search in Qdrant (filtered by repository_id) + identifier-aware BM25.
         -> Merges with RRF, applies mild doc penalty, boosts matching path/symbol.
 Step 7. Cross-Encoder Relevance Gate (reranker.py, relevance.py)
@@ -60,12 +65,15 @@ Step 8. Token-Budgeted Context (context/builder.py)
         -> Packs highest-ranked chunks up to MAX_CONTEXT_TOKENS (3000).
         -> API sources match the exact chunks sent to Gemini.
 Step 9. Prompt Injection Defense & Generation (prompt_builder.py, llm.py)
-        -> Tells Gemini repo content is untrusted data (ignore embedded commands).
-        -> 30s timeout; retries 3x (1s, 2s, 4s + jitter) on 429/500/503/504;
+        -> Tells Gemini repo content is untrusted data (ignore embedded commands);
+           includes last 3 conversation turns for follow-ups.
+        -> 30s timeout; retries 3x (1s, 2s, 4s + jitter) on 429/500/503/504, then
+           falls back to GEMINI_FALLBACK_MODEL (gemini-3.5-flash-lite);
            no retry on 400/401/403; returns HTTP 503 on GenerationUnavailable.
-Step 10. Health, Readiness & Timings (routes.py, query_service.py)
+Step 10. Health, Readiness, Middleware & Timings (main.py, routes.py, query_service.py)
         -> GET /health (liveness), GET /ready (Qdrant + models + API key),
-           logs request_id + retrieve_ms / generate_ms / total_ms.
+           X-Request-ID HTTP logging middleware, env-driven CORS_ORIGINS,
+           and retrieve_ms / generate_ms / total_ms timings.
 
 4. TOP 10 INTERVIEW Q&A (CRISP ANSWERS)
 ---------------------------------------

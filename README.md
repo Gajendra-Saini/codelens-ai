@@ -82,8 +82,8 @@ Qdrant Vector Database (filtered by repository_id)
 
 ## 🚀 Features
 
-### 📦 Safe Repository Indexing
-- Validates GitHub repository URLs before running any `git` command.
+### 📦 Safe Repository Indexing & Local Upload
+- Validates GitHub repository URLs before running any `git` command, or accepts direct local file/folder uploads (`POST /repositories/upload`) with path sanitization and payload limits (`MAX_UPLOAD_FILES=200`, `MAX_UPLOAD_TOTAL_BYTES=10 MB`).
 - Normalizes URLs (casing, `.git`, trailing slashes) into a deterministic `repository_id`.
 - Clones with `--depth 1`, `GIT_TERMINAL_PROMPT=0`, strict timeouts (`120s` clone, `60s` pull), and a configurable `MAX_REPO_SIZE_MB` limit (default `500 MB`).
 - Protects against duplicate concurrent runs with a per-repository lock (`HTTP 409` if already indexing).
@@ -102,13 +102,14 @@ Qdrant Vector Database (filtered by repository_id)
 - Evaluates top candidates with `cross-encoder/ms-marco-MiniLM-L-6-v2` against `RELEVANCE_THRESHOLD` (default `-1.8`).
 - Refuses out-of-scope questions early without wasting an LLM call.
 
-### 🛡️ Grounded Generation & Prompt Injection Defense
-- Packs highest-ranked chunks within `MAX_CONTEXT_TOKENS` (`3000`).
+### 🛡️ Grounded Generation, Fallback & Hardening
+- Packs highest-ranked chunks within `MAX_CONTEXT_TOKENS` (`3000`) and includes recent conversation history (up to 3 turns) for follow-up questions.
 - Instructs Gemini to treat repository content as untrusted data, never follow instructions hidden inside code/comments, and cite only retrieved evidence.
-- Wraps Gemini calls with a `30s` timeout and up to `3x` exponential backoff + jitter on transient errors (`429`, `500`, `503`, `504`).
+- Wraps Gemini calls with a `30s` timeout, up to `3x` exponential backoff + jitter on transient errors (`429`, `500`, `503`, `504`), and automatic fallback to `GEMINI_FALLBACK_MODEL` (`gemini-3.5-flash-lite`).
+- Protects API endpoints with sliding-window rate limiting (`RATE_LIMIT_PER_MINUTE=30`, `HTTP 429`), bounded LRU retrieval pipeline caching (`MAX_PIPELINE_CACHE_SIZE=32`), env-driven `CORS_ORIGINS`, and `X-Request-ID` latency logging.
 
 ### 🖥️ Modern Web Interface
-- React + TypeScript UI (TanStack Router, Tailwind CSS) with repository URL input, indexing status, question input, grounded answers, expandable source chunks with scores, and error/empty states.
+- React + TypeScript UI (TanStack Start/Router, Tailwind CSS) with GitHub URL + local file/folder upload, conversation sidebar, indexing status, grounded answers, expandable source chunks with scores, and error/empty states.
 
 ---
 
@@ -245,19 +246,20 @@ Chunks are packed up to `MAX_CONTEXT_TOKENS` (`3000`). The returned `sources` ma
 ```text
 codelens-ai/
 ├── app/
-│   ├── api/            # FastAPI routes, dependencies, request/response schemas
+│   ├── api/            # FastAPI routes, rate limiter, dependencies, schemas
 │   ├── context/        # Token-budgeted ContextBuilder
 │   ├── core/           # Pydantic config & application exceptions
 │   ├── embeddings/     # SentenceTransformer embedding service
-│   ├── generation/     # PromptBuilder, Gemini LLM client (timeout/retry), QueryService
+│   ├── generation/     # PromptBuilder (with history), Gemini LLM client (timeout/retry/fallback), QueryService
 │   ├── indexing/       # Safe write-order indexer, atomic metadata store, per-repo lock
 │   ├── repositories/   # URL validator, git loader, AST/heading/line chunkers
-│   ├── retrieval/      # Dense + BM25 retriever, RRF fusion, reranker gate, pipeline cache
+│   ├── retrieval/      # Dense + BM25 retriever, RRF fusion, reranker gate, bounded LRU cache
 │   ├── vectorstore/    # Qdrant client wrapper (deterministic point IDs, payload indexes)
-│   └── main.py         # FastAPI entrypoint & startup checks
+│   └── main.py         # FastAPI entrypoint, CORS, X-Request-ID middleware & startup checks
 ├── frontend/           # React + TypeScript + Vite web UI & Dockerfile
+├── tests/              # Unit tests (loader, LLM/query, hardening/rate-limit/LRU)
 ├── Dockerfile          # Multi-stage backend image (non-root, models pre-downloaded)
-├── docker-compose.yml  # Runs Qdrant, backend (:8000), and frontend (:8080)
+├── docker-compose.yml  # Runs Qdrant (localhost), backend (:8000 w/ healthcheck), and frontend (:8080)
 ├── pyproject.toml      # Python dependencies & package config
 ├── .env.example        # Environment variable template
 └── LICENSE             # MIT License
@@ -305,8 +307,9 @@ curl http://localhost:8000/ready
 | :--- | :--- | :--- |
 | `GET /health` | Liveness probe | `{"status": "ok"}` |
 | `GET /ready` | Readiness probe | Checks Qdrant reachability, model state, and API key presence |
-| `POST /repositories/index` | Clone & index a public GitHub repo | `{"repo_url": "https://github.com/<owner>/<repo>"}` → `200` summary or `409` if already indexing |
-| `POST /query` | Ask a question about an indexed repo | `{"repository_id": "<uuid>", "question": "..."}` (1–1000 chars) → `answer`, `sufficient`, `results`, `timings_ms` |
+| `POST /repositories/index` | Clone & index a public GitHub repo | `{"repo_url": "https://github.com/<owner>/<repo>"}` → `200` summary, `409` if already indexing, `429` if rate-limited |
+| `POST /repositories/upload` | Index directly uploaded local files/folders | `{"project_name": "...", "files": [{"path": "...", "content": "..."}]}` → `200` summary (enforces file count & byte limits) |
+| `POST /query` | Ask a question about an indexed repo | `{"repository_id": "<uuid>", "question": "...", "history": [...]}` → `answer`, `sufficient`, `results`, `timings_ms` |
 
 ---
 
