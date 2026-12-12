@@ -282,6 +282,17 @@ class RepositoryLoader:
             or name.endswith(".lock")
         )
 
+    def _is_secret_file(self, path: Path) -> bool:
+
+        name = path.name.lower()
+
+        return (
+            name == ".env"
+            or name.startswith(".env.")
+            or name.startswith("id_rsa")
+            or path.suffix.lower() in {".pem", ".key", ".p12"}
+        )
+
     def discover_files(
         self,
         repository: Repository,
@@ -297,10 +308,14 @@ class RepositoryLoader:
             if not path.is_file():
                 continue
 
+            relative_parts = path.relative_to(repository.path).parts
             if any(
                 part in IGNORED_DIRECTORIES
-                for part in path.parts
+                for part in relative_parts
             ):
+                continue
+
+            if self._is_secret_file(path):
                 continue
 
             if self._is_lock_file(path):

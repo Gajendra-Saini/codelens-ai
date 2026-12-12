@@ -834,3 +834,56 @@ def test_oversized_cloned_repo_is_deleted_and_raises(tmp_path):
 
     assert "maximum allowed size" in str(exc_info.value).lower()
     assert not dest.exists()
+
+
+def test_discover_files_handles_storage_in_parent_path_and_skips_inner_storage(
+    tmp_path,
+):
+    storage_root = tmp_path / "storage" / "repositories"
+    loader = RepositoryLoader(storage_dir=storage_root)
+    repo_path = storage_root / "repo-1"
+    repo_path.mkdir(parents=True)
+
+    (repo_path / "main.py").write_text("print('ok')\n", encoding="utf-8")
+
+    for inner_ignored in ("storage", "node_modules"):
+        d = repo_path / inner_ignored
+        d.mkdir()
+        (d / "skip.py").write_text("x = 1\n", encoding="utf-8")
+
+    repo = Repository(
+        id=loader._get_repository_id("https://github.com/Gajendra-Saini/testingrag"),
+        path=repo_path,
+    )
+
+    discovered = loader.discover_files(repo)
+    assert [p.relative_to(repo_path) for p in discovered] == [Path("main.py")]
+
+
+def test_discover_files_skips_secret_files(tmp_path):
+    loader = RepositoryLoader(storage_dir=tmp_path)
+    repo_path = tmp_path / "repo"
+    repo_path.mkdir()
+
+    (repo_path / "app.py").write_text("x = 1\n", encoding="utf-8")
+    (repo_path / "config.yaml").write_text("port: 8000\n", encoding="utf-8")
+
+    for secret in (
+        ".env",
+        ".env.local",
+        ".env.yaml",
+        "server.pem",
+        "private.key",
+        "id_rsa",
+        "id_rsa.pub",
+        "cert.p12",
+    ):
+        (repo_path / secret).write_text("SECRET=123\n", encoding="utf-8")
+
+    repo = Repository(
+        id=loader._get_repository_id("https://github.com/Gajendra-Saini/testingrag"),
+        path=repo_path,
+    )
+
+    discovered_names = {p.name for p in loader.discover_files(repo)}
+    assert discovered_names == {"app.py", "config.yaml"}
