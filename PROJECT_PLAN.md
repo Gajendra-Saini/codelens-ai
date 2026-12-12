@@ -4,7 +4,7 @@
 
 | Phase | Scope | Status |
 |---|---|---|
-| P0 | Housekeeping (clean repo, branch/git hygiene, pytest config, docs sync) | in progress |
+| P0 | Housekeeping (clean repo, branch/git hygiene, pytest config, docs sync) | done |
 | P1 | Generation reliability + gate check | todo |
 | P2 | Evaluation harness + baseline | todo |
 | P3 | Code-aware chunking (Python AST, Markdown headings, router + fallback, path header, symbol metadata) | todo |
