@@ -70,7 +70,12 @@ class Retriever:
         # -----------------------------
 
         self.documents = [
-            chunk.content
+            raw
+            if isinstance(
+                (raw := getattr(chunk, "embedding_text", None)),
+                str,
+            )
+            else chunk.content
             for chunk in self.chunks
         ]
 
@@ -91,11 +96,17 @@ class Retriever:
         self,
         text: str,
     ) -> list[str]:
-
-        return re.findall(
-            r"\b\w+\b",
-            text.lower(),
-        )
+        raw_tokens = re.findall(r"\b\w+\b", text)
+        tokens: list[str] = []
+        for tok in raw_tokens:
+            lower = tok.lower()
+            tokens.append(lower)
+            parts = re.findall(r"[A-Z]?[a-z]+|[A-Z]+(?=[A-Z]|$)|\d+", tok)
+            if len(parts) > 1:
+                tokens.extend(p.lower() for p in parts)
+            elif "_" in tok:
+                tokens.extend(p.lower() for p in tok.split("_") if p)
+        return tokens
 
     # -----------------------------
     # Dense retrieval
