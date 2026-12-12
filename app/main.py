@@ -1,10 +1,67 @@
 from contextlib import asynccontextmanager
+import logging
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from google import genai
+from google.genai import types
 
 from app.api.routes import router
+from app.core.config import settings
 from app.generation.llm import LLMService
+
+
+logger = logging.getLogger(__name__)
+STARTUP_CHECK_TIMEOUT_MS = 5_000
+
+
+def is_placeholder_api_key(api_key: str | None) -> bool:
+    if not api_key or not api_key.strip():
+        return True
+    normalized = api_key.strip().lower()
+    return normalized.startswith("your_") or "placeholder" in normalized
+
+
+def validate_gemini_startup(
+    api_key: str | None = None,
+    model_name: str | None = None,
+    client=None,
+) -> None:
+    key = settings.gemini_api_key if api_key is None else api_key
+    configured_model = model_name or settings.gemini_model
+
+    if is_placeholder_api_key(key):
+        logger.warning(
+            "GEMINI_API_KEY is missing or a placeholder; "
+            "skipping Gemini model validation at startup."
+        )
+        return
+
+    try:
+        check_client = client or genai.Client(
+            api_key=key,
+            http_options=types.HttpOptions(
+                timeout=STARTUP_CHECK_TIMEOUT_MS,
+                retry_options=types.HttpRetryOptions(attempts=1),
+            ),
+        )
+        target = configured_model.removeprefix("models/")
+        available = {
+            getattr(m, "name", "").removeprefix("models/")
+            for m in check_client.models.list()
+            if getattr(m, "name", None)
+        }
+        if target not in available:
+            logger.warning(
+                "Configured GEMINI_MODEL '%s' was not found in Gemini models list.",
+                configured_model,
+            )
+    except Exception as exc:
+        logger.warning(
+            "Could not validate GEMINI_MODEL '%s' at startup: %s",
+            configured_model,
+            type(exc).__name__,
+        )
 
 
 @asynccontextmanager
@@ -12,6 +69,8 @@ async def lifespan(app: FastAPI):
 
     # Keep startup lightweight.
     # Heavy ML services are initialized lazily when needed.
+
+    validate_gemini_startup()
 
     app.state.llm_service = LLMService()
 
