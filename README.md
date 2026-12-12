@@ -2,6 +2,13 @@
 
 > **AI-powered codebase intelligence assistant built with Tree-sitter AST chunking, Hybrid RAG (Qdrant + identifier-aware BM25 + Reciprocal Rank Fusion), cross-encoder relevance gating, and grounded Gemini generation.**
 
+[![Python 3.12+](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Qdrant](https://img.shields.io/badge/Qdrant-Vector%20DB-DC244C)](https://qdrant.tech/)
+[![Tree-sitter](https://img.shields.io/badge/Tree--sitter-14%20Languages-4EAA25)](https://tree-sitter.github.io/)
+[![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](https://docs.docker.com/compose/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 CodeLens AI lets developers point the system at any public GitHub repository and ask natural-language questions about the codebase.
 
 Instead of dumping an entire repository into an LLM, CodeLens builds a structured, searchable index of the code, retrieves only the most relevant functions, classes, and docs, verifies relevance with a cross-encoder gate, and generates an answer grounded in exact file paths, symbols, and line numbers.
@@ -300,58 +307,6 @@ curl http://localhost:8000/ready
 | `GET /ready` | Readiness probe | Checks Qdrant reachability, model state, and API key presence |
 | `POST /repositories/index` | Clone & index a public GitHub repo | `{"repo_url": "https://github.com/<owner>/<repo>"}` → `200` summary or `409` if already indexing |
 | `POST /query` | Ask a question about an indexed repo | `{"repository_id": "<uuid>", "question": "..."}` (1–1000 chars) → `answer`, `sufficient`, `results`, `timings_ms` |
-
----
-
-## 📊 Evaluation Results (Pinned `d5953c6635313ccf3e4283e11a3bf8370b3863a8`)
-
-Default production retrieval mode: **`hybrid+gate`** (`RELEVANCE_THRESHOLD=-1.8`).
-
-### P2 Baseline (`dev` split, `v2-lines-40-5`)
-
-| Config | Hit@1 | Hit@3 | Hit@5 | MRR | Symbol@5 | DocShare@5 | Refusal (Overall) | Refusal (Easy / Hard) |
-|---|---|---|---|---|---|---|---|---|
-| dense | 4/16 (25.0%) | 7/16 (43.8%) | 11/16 (68.8%) | 0.382 | n/a | 0.562 | n/a | n/a |
-| bm25 | 2/16 (12.5%) | 3/16 (18.8%) | 4/16 (25.0%) | 0.193 | n/a | 0.738 | n/a | n/a |
-| hybrid | 5/16 (31.2%) | 8/16 (50.0%) | 9/16 (56.2%) | 0.429 | n/a | 0.700 | n/a | n/a |
-| hybrid+rerank | 3/16 (18.8%) | 5/16 (31.2%) | 8/16 (50.0%) | 0.302 | n/a | 0.544 | 16/20 (80.0%) | 1/3 (33.3%) / 0/1 (0.0%) |
-
-### P3 AST-Only (`dev` split, `v3-ast-headings-lines`)
-
-| Config | Hit@1 | Hit@3 | Hit@5 | MRR | Symbol@5 | DocShare@5 | Refusal (Overall) | Refusal (Easy / Hard) |
-|---|---|---|---|---|---|---|---|---|
-| dense | 5/16 (31.2%) | 9/16 (56.2%) | 11/16 (68.8%) | 0.465 | 6/15 (40.0%) | 0.463 | n/a | n/a |
-| bm25 | 1/16 (6.2%) | 2/16 (12.5%) | 3/16 (18.8%) | 0.118 | 0/15 (0.0%) | 0.700 | n/a | n/a |
-| hybrid | 6/16 (37.5%) | 8/16 (50.0%) | 10/16 (62.5%) | 0.481 | 2/15 (13.3%) | 0.613 | n/a | n/a |
-| hybrid+rerank | 1/16 (6.2%) | 4/16 (25.0%) | 7/16 (43.8%) | 0.193 | 3/14 (21.4%) | 0.500 | 16/20 (80.0%) | 1/3 (33.3%) / 0/1 (0.0%) |
-
-### P4 Final (`dev` split, `v3-ast-headings-lines`)
-
-| Config | Hit@1 | Hit@3 | Hit@5 | MRR | Symbol@5 | DocShare@5 | Refusal (Overall) | Refusal (Easy / Hard) | Ans. Wrongly Refused |
-|---|---|---|---|---|---|---|---|---|---|
-| dense | 5/16 (31.2%) | 9/16 (56.2%) | 11/16 (68.8%) | 0.465 | 6/15 (40.0%) | 0.463 | n/a | n/a | n/a |
-| bm25 | 6/16 (37.5%) | 8/16 (50.0%) | 10/16 (62.5%) | 0.458 | 3/15 (20.0%) | 0.500 | n/a | n/a | n/a |
-| hybrid | 10/16 (62.5%) | 12/16 (75.0%) | 14/16 (87.5%) | 0.716 | 6/15 (40.0%) | 0.062 | n/a | n/a | n/a |
-| hybrid+rerank | 6/16 (37.5%) | 10/16 (62.5%) | 10/16 (62.5%) | 0.479 | 5/14 (35.7%) | 0.310 | 18/20 (90.0%) | 3/3 (100.0%) / 0/1 (0.0%) | 1 |
-| hybrid+gate | 9/16 (56.2%) | 11/16 (68.8%) | 13/16 (81.2%) | 0.653 | 6/14 (42.9%) | 0.062 | 18/20 (90.0%) | 3/3 (100.0%) / 0/1 (0.0%) | 1 |
-| hybrid+blend | 6/16 (37.5%) | 9/16 (56.2%) | 9/16 (56.2%) | 0.458 | 4/14 (28.6%) | 0.360 | 18/20 (90.0%) | 3/3 (100.0%) / 0/1 (0.0%) | 1 |
-
-### `holdout` Split (`hybrid+gate`)
-
-| Config | Hit@1 | Hit@3 | Hit@5 | MRR | Symbol@5 | DocShare@5 | Refusal (Overall) | Refusal (Easy / Hard) | Ans. Wrongly Refused |
-|---|---|---|---|---|---|---|---|---|---|
-| hybrid+gate | 5/8 (62.5%) | 6/8 (75.0%) | 6/8 (75.0%) | 0.688 | 3/4 (75.0%) | 0.057 | 6/10 (60.0%) | 0/1 (0.0%) / 0/1 (0.0%) | 2 |
-
----
-
-## ⚠️ Limitations & Notes
-
-- **Small evaluation set:** 30 total questions (24 answerable + 6 unanswerable across `dev` and `holdout`).
-- **Holdout inspected twice:** `holdout` was evaluated once at the end of P4 and a second time after adding `hybrid+gate`.
-- **Refusal gate behavior:** The threshold (`-1.8`) was tuned on 4 `dev` negatives; on `holdout`, `hybrid+gate` refused 0 of 2 unanswerable questions and wrongly refused 2 answerable questions.
-- **Attribution of gains:** AST chunking alone moved `dev` `hybrid` Hit@5 from `9/16` to `10/16`; most retrieval gain came from retrieval tuning (doc penalty, identifier-aware BM25, path/symbol boost, and `hybrid+gate`).
-- **Live smoke query status:** Go (`gorilla/mux`) and TypeScript (`nanostores/nanostores`) returned `sufficient=True` with 5 sources; Java (`perwendel/spark`) indexed 197 files with AST symbols in Qdrant, and both Java `/query` calls timed out on upstream Gemini (`504`).
-- **Single instance & public repos only:** Per-repo lock and pipeline cache live in single-process memory; `GIT_TERMINAL_PROMPT=0` prevents hangs, and private repo authentication is not implemented.
 
 ---
 
