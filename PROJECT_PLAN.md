@@ -6,7 +6,7 @@
 |---|---|---|
 | P0 | Housekeeping (repo cleanup, pytest config, README sync) — **Done when**: `pytest tests` green on `main` | done |
 | P1 | Generation reliability + gate check (timeouts, retries, startup checks, configurable threshold, input & token limits) — **Done when**: fake-client tests pass; `pytest` green | done |
-| P2 | Evaluation harness + baseline (`eval/questions.jsonl`, `eval/check_questions.py`, `eval/run_eval.py`, `eval/results/baseline.md`, metric unit tests) — **Done when**: one command reproduces baseline table | in progress |
+| P2 | Evaluation harness + baseline (`eval/questions.jsonl`, `eval/check_questions.py`, `eval/run_eval.py`, `eval/results/baseline.md`, metric unit tests) — **Done when**: one command reproduces baseline table | done |
 | P3 | Multi-language code-aware chunking (tree-sitter AST, Markdown/RST headings, line fallback, payload/header, skip rules, `chunker_version` bump) — **Done when**: every listed language has a passing test + before/after eval saved | todo |
 | P4 | Retrieval tuning using the eval (configs, doc/code balance, identifier-aware BM25, path/symbol boost, calibrated k & gate) — **Done when**: results table shows each change's effect; defaults updated | todo |
 | P5 | Product & API (repo list/status/delete, async job 202 + `/jobs/{id}`, commit SHA + GitHub links, frontend UI, bounded LRU cache) — **Done when**: API + frontend tests pass; works E2E in browser | todo |
