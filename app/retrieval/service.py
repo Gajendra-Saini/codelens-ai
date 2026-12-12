@@ -1,5 +1,6 @@
 # Builds and caches the retrieval pipeline for indexed repositories.
 
+from app.core.config import settings
 from app.repositories.loader import RepositoryLoader
 from app.repositories.text_chunker import TextChunker
 from app.embeddings.service import EmbeddingService
@@ -120,7 +121,7 @@ class RetrievalService:
         )
 
         relevance_gate = RelevanceGate(
-            threshold=-5.0
+            threshold=settings.relevance_threshold
         )
 
         context_builder = ContextBuilder()
@@ -197,7 +198,7 @@ def build_pipeline(
     )
 
     relevance_gate = RelevanceGate(
-        threshold=-5.0
+        threshold=settings.relevance_threshold
     )
 
     context_builder = ContextBuilder()

@@ -35,13 +35,21 @@ class RetrievalPipeline:
                 "results": [],
             }
 
-        # 4. Build context
-        context = self.context_builder.build(
-            decision["results"]
-        )
+        # 4. Build context within token budget
+        if hasattr(self.context_builder, "build_with_results"):
+            context, kept_results = (
+                self.context_builder.build_with_results(
+                    decision["results"]
+                )
+            )
+        else:
+            kept_results = decision["results"]
+            context = self.context_builder.build(
+                kept_results
+            )
 
         return {
             "sufficient": True,
             "context": context,
-            "results": decision["results"],
+            "results": kept_results,
         }

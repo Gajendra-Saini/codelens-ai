@@ -90,3 +90,42 @@ def test_context_builder_returns_empty_string_for_no_results():
     context = builder.build([])
 
     assert context == ""
+
+
+def test_context_builder_drops_lowest_ranked_chunks_when_over_budget():
+    from pathlib import Path
+    from app.repositories.models import CodeChunk
+
+    chunk1 = CodeChunk(
+        content="A" * 120,
+        path=Path("top.py"),
+        language="python",
+        structure_type="lines",
+        name="top.py",
+        parent=None,
+        start_line=1,
+        end_line=5,
+    )
+    chunk2 = CodeChunk(
+        content="B" * 400,
+        path=Path("low.py"),
+        language="python",
+        structure_type="lines",
+        name="low.py",
+        parent=None,
+        start_line=1,
+        end_line=10,
+    )
+
+    results = [
+        {"id": ("top.py", 0), "score": 2.0, "chunk": chunk1},
+        {"id": ("low.py", 0), "score": 0.5, "chunk": chunk2},
+    ]
+
+    builder = ContextBuilder(max_tokens=70)
+    context, kept = builder.build_with_results(results)
+
+    assert len(kept) == 1
+    assert kept[0]["id"] == ("top.py", 0)
+    assert "File: top.py" in context
+    assert "File: low.py" not in context
