@@ -23,6 +23,8 @@ class RetrievalService:
         vector_store=None,
         retriever=None,
         reranker=None,
+        collection_name: str = "codelens_chunks",
+        mode: str = "hybrid+rerank",
     ):
 
         self.repository_loader = (
@@ -40,7 +42,7 @@ class RetrievalService:
         self.vector_store = (
             vector_store
             or QdrantVectorStore(
-                collection_name="codelens_chunks"
+                collection_name=collection_name
             )
         )
 
@@ -52,6 +54,8 @@ class RetrievalService:
             reranker
             or CrossEncoderReranker()
         )
+
+        self.mode = mode
 
         # Cache one retrieval pipeline per repository.
         #
@@ -130,6 +134,7 @@ class RetrievalService:
             retriever=retriever,
             relevance_gate=relevance_gate,
             context_builder=context_builder,
+            mode=self.mode,
         )
 
         # Store the completed pipeline.

@@ -167,7 +167,49 @@ class Retriever:
         query: str,
         limit: int = 5,
         candidate_limit: int = 20,
+        mode: str = "hybrid+rerank",
     ):
+        if mode == "dense":
+            dense_results = self.dense_retrieve(
+                query,
+                limit=limit,
+            )
+            return [
+                {
+                    "id": (
+                        result.payload["path"],
+                        result.payload["chunk_index"],
+                    ),
+                    "score": float(getattr(result, "score", 0.0)),
+                    "chunk": self.chunk_lookup[
+                        (
+                            result.payload["path"],
+                            result.payload["chunk_index"],
+                        )
+                    ],
+                }
+                for result in dense_results
+                if (
+                    result.payload["path"],
+                    result.payload["chunk_index"],
+                )
+                in self.chunk_lookup
+            ][:limit]
+
+        if mode == "bm25":
+            bm25_results = self.bm25_retrieve(
+                query,
+                limit=limit,
+            )
+            return [
+                {
+                    "id": result["id"],
+                    "score": float(result["score"]),
+                    "chunk": self.chunk_lookup[result["id"]],
+                }
+                for result in bm25_results
+                if result["id"] in self.chunk_lookup
+            ][:limit]
 
         # 1. Dense retrieval
 
@@ -216,6 +258,17 @@ class Retriever:
             for chunk_id, score in rrf_results
             if chunk_id in self.chunk_lookup
         ]
+
+        if mode == "hybrid":
+            score_map = dict(rrf_results)
+            return [
+                {
+                    "id": chunk_id,
+                    "score": float(score_map[chunk_id]),
+                    "chunk": chunk,
+                }
+                for chunk_id, chunk in candidates[:limit]
+            ]
 
         # 5. Cross-encoder reranking
 

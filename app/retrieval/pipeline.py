@@ -5,10 +5,12 @@ class RetrievalPipeline:
         retriever,
         relevance_gate,
         context_builder,
+        mode: str = "hybrid+rerank",
     ):
         self.retriever = retriever
         self.relevance_gate = relevance_gate
         self.context_builder = context_builder
+        self.mode = mode
 
     def run(
         self,
@@ -17,15 +19,23 @@ class RetrievalPipeline:
     ):
 
         # 1. Retrieve candidates
-        results = self.retriever.retrieve(
-            query=query,
-            limit=limit,
-        )
+        retrieve_kwargs = {
+            "query": query,
+            "limit": limit,
+        }
+        if self.mode != "hybrid+rerank":
+            retrieve_kwargs["mode"] = self.mode
 
-        # 2. Check evidence
-        decision = self.relevance_gate.filter(
-            results
-        )
+        results = self.retriever.retrieve(**retrieve_kwargs)
+
+        # 2. Check evidence (reranker modes only)
+        if self.mode == "hybrid+rerank":
+            decision = self.relevance_gate.filter(results)
+        else:
+            decision = {
+                "sufficient": len(results) > 0,
+                "results": results,
+            }
 
         # 3. Stop if evidence is insufficient
         if not decision["sufficient"]:
