@@ -83,14 +83,13 @@ Qdrant Vector Database
 
 ### Repository indexing
 
-- Accepts GitHub repository URLs.
-- Validates GitHub URLs before cloning.
-- Clones repositories locally.
-- Uses deterministic repository IDs.
-- Detects supported files.
-- Currently supports `.txt` files for the V1 implementation.
-- Ignores common generated/dependency directories.
-- Supports incremental indexing.
+- Accepts GitHub repository URLs and validates format (`https://github.com/<owner>/<repo>`).
+- Uses deterministic case-insensitive repository IDs.
+- Clones with `--depth 1`, `GIT_TERMINAL_PROMPT=0`, git timeouts (`120s` clone, `60s` pull), and a `500 MB` post-clone repo size limit.
+- Prevents concurrent indexing of the same repository with a per-repository lock (`HTTP 409 Conflict`).
+- Supports 39 code, web, config, and doc extensions (`.py`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.html`, `.css`, `.scss`, `.vue`, `.svelte`, `.java`, `.kt`, `.kts`, `.cpp`, `.c`, `.h`, `.hpp`, `.cs`, `.go`, `.rs`, `.rb`, `.php`, `.swift`, `.sh`, `.bash`, `.zsh`, `.sql`, `.md`, `.txt`, `.rst`, `.json`, `.yaml`, `.yml`, `.toml`, `.ini`, `.cfg`, `.xml`).
+- Ignores dependency/build folders (`.git`, `node_modules`, `.venv`, `venv`, `__pycache__`, `dist`, `build`, `storage`), lock files, secret files (`.env`, `*.pem`, `*.key`, `id_rsa*`, `*.p12`), files over 200 KB, and non-UTF-8 files.
+- Uses line-based chunking (40 lines per chunk, 5-line overlap), safe write order (chunk -> embed -> upsert -> delete stale tail chunks -> atomic metadata update), and `repository_id`-filtered Qdrant retrieval.
 
 ### Hybrid retrieval
 
@@ -1207,17 +1206,9 @@ Private repository authentication is outside the current V1 scope.
 
 CodeLens AI is intentionally a focused V1 implementation.
 
-### 1. `.txt` support
+### 1. Line-based chunking
 
-The current repository loader is configured to index:
-
-```text
-.txt
-```
-
-files.
-
-The project contains language mapping infrastructure for additional file types, but the current V1 indexing flow intentionally restricts supported files to `.txt`.
+The current indexer supports 39 code, config, and documentation file types using line-based overlapping windows (40 lines, 5-line overlap), rather than language-specific AST parsing.
 
 ### 2. Local Qdrant
 
@@ -1229,9 +1220,9 @@ Production deployment should use a managed or remotely accessible Qdrant instanc
 
 The current implementation does not include private GitHub authentication.
 
-### 4. Repository-scoped retrieval
+### 4. Single-process concurrency lock
 
-The current dense retrieval implementation should be further hardened with explicit repository-level filtering before multi-tenant production deployment.
+The per-repository indexing lock (`HTTP 409`) and retrieval pipeline cache exist in single-process memory; multi-worker deployments require an external lock/cache.
 
 ### 5. Relevance scores
 
@@ -1261,12 +1252,10 @@ If the API quota is exhausted, generation may fail until quota becomes available
 
 Potential future versions could include:
 
-- Native support for Python, JavaScript, TypeScript, Java, C++, Go, Rust, etc.
 - AST-based code understanding
 - Function/class-level chunking
 - Git history intelligence
 - Private GitHub repository authentication
-- Repository-scoped vector filtering
 - Multi-user support
 - Persistent retrieval cache
 - Streaming LLM responses
