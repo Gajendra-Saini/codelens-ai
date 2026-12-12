@@ -1,0 +1,376 @@
+================================================================================
+CODELENS AI — IN-DEPTH INTERVIEW & ARCHITECTURE GUIDE
+================================================================================
+
+Use this document to prepare for deep technical interviews. Every stage of
+CodeLens AI is broken down into:
+  - Files involved
+  - Data In -> Data Out
+  - Like a kid (plain-English intuition)
+  - Why we need it
+  - Say this first (30-second interview answer)
+  - Go deeper (implementation details, numbers, edge cases)
+  - Likely interview questions & answers
+  - Known gaps / trade-offs
+
+================================================================================
+PART 1: INDEXING PIPELINE (Runs once per repo, incremental on re-index)
+================================================================================
+
+--------------------------------------------------------------------------------
+STEP 1. VALIDATE & NORMALIZE GITHUB URL
+--------------------------------------------------------------------------------
+Files        : app/repositories/validator.py, app/repositories/loader.py
+Data In      : Raw user string (e.g. "HTTPS://GitHub.com/User/Repo.git/")
+Data Out     : Validated, normalized URL ("https://github.com/user/repo")
+               + deterministic UUID v5 repository_id
+
+Like a kid:
+  Before walking to the library, check that the book's address is real and
+  written properly, and give that book a permanent library card number.
+
+Why we need it:
+  1) Never pass an arbitrary or malformed string to git.
+  2) Without normalization, "User/Repo", "user/repo", and "user/repo.git/"
+     would create 3 separate Qdrant datasets for the exact same repository.
+
+Say this first (30 sec):
+  "Before any git command runs, validator.py verifies the URL is a valid
+  https://github.com/<owner>/<repo> URL. Then loader.py normalizes it —
+  lowercasing owner/repo, stripping trailing slashes and .git — and hashes it
+  into a deterministic UUID v5 repository_id. That way re-indexing always maps
+  to the same folder and Qdrant vectors."
+
+Go deeper:
+  - Validation checks scheme (https), host (github.com), and non-empty
+    owner/repo segments; invalid URLs raise a clear validation error explaining
+    the expected format before touching disk or subprocess.
+  - Deterministic IDs allow incremental updates (skipping unchanged files) and
+    strict multi-repo isolation in a single Qdrant collection.
+
+Likely interview question:
+  Q: Why use a deterministic UUID v5 instead of a random UUID v4?
+  A: With a random UUID, re-indexing the same repo would create duplicate
+     folders and duplicate vectors in Qdrant. Deterministic IDs let us find
+     and update existing data cleanly.
+
+Known gaps / trade-offs:
+  - Only public GitHub HTTPS URLs are supported (private repo auth tokens are
+    not implemented).
+
+--------------------------------------------------------------------------------
+STEP 2. PER-REPO CONCURRENCY LOCK & SAFE GIT CLONE / PULL
+--------------------------------------------------------------------------------
+Files        : app/indexing/repository_indexer_service.py, app/repositories/loader.py
+Data In      : repository_id + normalized GitHub URL
+Data Out     : Local checkout at storage/repositories/<repository_id>/
+
+Like a kid:
+  Put a "Busy" sign on the shelf while bringing the book home so two people
+  don't try to overwrite the same pages at the same time.
+
+Why we need it:
+  If two users click "Index" on the same repo at the same time without a lock,
+  two git clones/pulls and Qdrant writes collide and corrupt the folder/index.
+
+Say this first (30 sec):
+  "Right after computing repository_id and before any git call, the indexing
+  service acquires a per-repository lock (protected by a global lock dict).
+  If that repo is already being indexed, the second request immediately gets
+  HTTP 409 Conflict, while different repos can still index in parallel. The
+  lock is always released in a finally block."
+
+Go deeper:
+  - Subprocess safety: git is invoked with list args (never shell=True), with
+    GIT_TERMINAL_PROMPT=0 so bad/private links fail immediately instead of
+    hanging on a password prompt.
+  - Timeouts: git clone --depth 1 has a 120s timeout; git pull --ff-only has a
+    60s timeout. On a fresh clone timeout, the partial folder is deleted; on a
+    pull timeout, the existing healthy folder is preserved.
+  - Repo size guard: after clone, directory size is checked against
+    MAX_REPO_SIZE_MB (default 500 MB); oversized repos are deleted and rejected.
+  - Error mapping: private/not-found git errors map to RepositoryCloneError
+    ("Repository not found, or it is private.").
+
+Likely interview question:
+  Q: Does your per-repo lock work if you scale to 4 Uvicorn workers?
+  A: No — it's an in-memory threading lock, so it protects one server process.
+     For multi-worker or multi-instance deployments, I would move the lock to
+     Redis (distributed lock) and run indexing in a background job queue.
+
+--------------------------------------------------------------------------------
+STEP 3. FILE DISCOVERY & SECURITY / NOISE FILTERS
+--------------------------------------------------------------------------------
+Files        : app/repositories/loader.py, app/repositories/languages.py
+Data In      : Cloned repo directory on disk
+Data Out     : List of safe, supported, UTF-8 CodeFile objects
+
+Like a kid:
+  Throw out blank pages, locked diaries (passwords), giant encyclopedias, and
+  photocopied trash before reading the important chapters.
+
+Why we need it:
+  Cloning a repo brings in node_modules, lock files, .env secrets, minified
+  JS bundles, and binary assets. Indexing those wastes time, pollutes search,
+  and risks leaking secrets into vector payloads.
+
+Say this first (30 sec):
+  "discover_files() walks the cloned repo and filters out dependency/build
+  folders, secrets, generated/minified artifacts, oversized files, and
+  non-UTF-8 binaries before chunking. Only clean source code, docs, and
+  config files enter the RAG pipeline."
+
+Go deeper:
+  - Ignored directories: .git, node_modules, .venv, venv, __pycache__, dist,
+    build, storage, .pytest_cache, vendor, third_party, Pods, target, bin, obj.
+    (Only paths *inside* the repo are checked, so a parent path containing
+    "storage" does not break discovery.)
+  - Secret files skipped: .env, .env.*, *.pem, *.key, id_rsa*, *.p12.
+  - Noise skipped: lock files (package-lock.json, yarn.lock, poetry.lock, etc.),
+    minified files (*.min.js/css), source maps, snapshots, generated files with
+    "DO NOT EDIT" headers, files > 200 KB (.json > 50 KB), and invalid UTF-8.
+
+Likely interview question:
+  Q: Why check file size and secret patterns at discovery time?
+  A: A single minified bundle or lock file can generate hundreds of noisy
+     chunks that hurt BM25/dense precision, and skipping .env/*.pem prevents
+     credentials from ever entering Qdrant or LLM prompts.
+
+--------------------------------------------------------------------------------
+STEP 4. MULTI-LANGUAGE CODE-AWARE CHUNKING (AST + HEADINGS + LINES)
+--------------------------------------------------------------------------------
+Files        : app/repositories/chunker_router.py, ast_chunker.py,
+               heading_chunker.py, text_chunker.py, chunk_config.py
+Data In      : CodeFile (path, language, content)
+Data Out     : List of CodeChunk objects with symbol metadata
+
+Like a kid:
+  Instead of cutting a book blindly every 40 lines (even right in the middle
+  of a sentence), cut cleanly at each chapter, function, or class.
+
+Why we need it:
+  Naive fixed-line chunking splits functions/classes in half and loses context
+  about which class a method belongs to.
+
+Say this first (30 sec):
+  "ChunkerRouter picks the strategy by language (chunker_version =
+  v3-ast-headings-lines). For 14 programming languages, Tree-sitter AST
+  chunking extracts functions, classes, methods, structs, interfaces, enums,
+  and traits along with leading comments/decorators/docstrings and parent.name
+  metadata. Markdown and RST split by headings, and everything else — plus any
+  file with syntax errors — safely falls back to line-based chunking."
+
+Go deeper:
+  - 14 AST languages (configured in one table in chunk_config.py):
+    Python, JavaScript, TypeScript, TSX, Java, Go, Rust, C, C++, C#, Ruby,
+    PHP, Kotlin, Swift.
+  - Big classes split into one chunk per method with parent.name attached;
+    imports/constants are grouped into a header chunk; oversized nodes split by
+    child nodes then lines; tiny adjacent nodes merge up to the token budget.
+  - Embedding text vs display text: for embedding, we prepend a structured
+    header ("path | language | parent.name\n" + code) so semantic search sees
+    file/symbol context, while keeping clean code for display.
+  - Line-based fallback uses ~40 lines with 5-line overlap (blank-line aware).
+
+Likely interview question:
+  Q: What happens if a file has a syntax error or an unsupported language?
+  A: ChunkerRouter catches parser errors and falls back to line-based chunking,
+     so indexing never crashes on a single broken file.
+
+--------------------------------------------------------------------------------
+STEP 5. INCREMENTAL INDEXING, SAFE WRITE ORDER & ATOMIC METADATA
+--------------------------------------------------------------------------------
+Files        : app/indexing/repository_indexer.py, indexer.py, metadata.py,
+               app/embeddings/service.py, app/vectorstore/qdrant.py
+Data In      : Discovered files + Chunks
+Data Out     : Updated Qdrant vectors + atomic index_metadata.json
+
+Like a kid:
+  Only re-read pages that actually changed, write the new notes completely
+  before erasing old extra lines, and save the index safely so a power cut
+  never corrupts the notebook.
+
+Why we need it:
+  1) Re-embedding an entire repo when 1 file changed is slow.
+  2) Deleting old vectors *before* embedding/upserting means an API crash leaves
+     zero vectors for that file.
+
+Say this first (30 sec):
+  "For each file, we check SHA-256 content hash, chunker_version, and
+  embedding_model against index_metadata.json. Unchanged files are skipped.
+  For changed files, we follow a strict safe write order: chunk -> embed ->
+  upsert deterministic Qdrant point IDs -> delete stale tail chunks (if the
+  file got shorter) -> atomically update metadata via temp file + os.replace."
+
+Go deeper:
+  - Deterministic point IDs: derived from (repository_id, path, chunk_index),
+    so Qdrant upsert overwrites existing points in place.
+  - Stale tail cleanup: delete_stale_chunks(repository_id, path, keep_count)
+    deletes chunks with chunk_index >= new_count (or all chunks if count == 0,
+    without calling embed/upsert).
+  - Deleted files: files present in metadata but missing on disk are removed
+    from Qdrant and metadata.
+  - Metadata locking & safety: IndexMetadataStore holds a lock across
+    load-modify-save so parallel repos don't clobber each other. Corrupt JSON
+    is quarantined to index_metadata.json.corrupt-<timestamp> instead of
+    crashing.
+
+Likely interview question:
+  Q: Why check chunker_version and embedding_model in metadata, not just file hash?
+  A: If we upgrade the chunker (e.g. from line-based to AST) or swap the
+     embedding model, the file's bytes didn't change, but its vectors are now
+     stale. Storing those versions forces a clean re-index automatically.
+
+================================================================================
+PART 2: QUERY PIPELINE (Runs on every user question)
+================================================================================
+
+--------------------------------------------------------------------------------
+STEP 6. QUESTION VALIDATION & HYBRID RETRIEVAL (DENSE + BM25 + RRF)
+--------------------------------------------------------------------------------
+Files        : app/api/schemas.py, app/retrieval/service.py, retriever.py,
+               rrf.py, pipeline.py
+Data In      : repository_id + user question (1-1000 chars after strip)
+Data Out     : Top fused candidate chunks
+
+Like a kid:
+  Look for clues using both "meaning" (like a smart friend) and "exact words"
+  (like Ctrl+F), then combine both lists so the best clues rise to the top.
+
+Why we need it:
+  Dense vectors miss exact symbol names (e.g., "ZodError" or "auth_flow"),
+  while BM25 misses conceptual phrasing ("how are timeouts configured?").
+
+Say this first (30 sec):
+  "We run Dense vector search in Qdrant (all-MiniLM-L6-v2, filtered by
+  repository_id) alongside identifier-aware BM25 (which splits snake_case and
+  camelCase tokens). We merge both lists with Reciprocal Rank Fusion (k=60),
+  apply a mild doc penalty so Markdown doesn't drown out source code, and
+  boost chunks whose file path or symbol name appears in the question."
+
+Go deeper:
+  - RetrievalPipeline is cached per repository in RetrievalService and
+    invalidated whenever that repo is re-indexed, avoiding rebuilding BM25 on
+    every query.
+  - Why doc penalty? In evaluation, Markdown docs initially made up >60% of
+    top-5 results; adding doc penalty + path/symbol boost dropped DocShare@5
+    from 0.613 to 0.062 and pushed dev Hit@5 from 62.5% to 87.5% (hybrid).
+
+Likely interview question:
+  Q: Why use Reciprocal Rank Fusion (RRF) instead of adding raw cosine and BM25 scores?
+  A: Cosine similarity (0 to 1) and BM25 (unbounded positive) are on totally
+     different scales. RRF fuses by rank position (1 / (60 + rank)), making
+     it scale-invariant and robust without fragile score normalization.
+
+--------------------------------------------------------------------------------
+STEP 7. CROSS-ENCODER RELEVANCE GATE
+--------------------------------------------------------------------------------
+Files        : app/retrieval/reranker.py, relevance.py, pipeline.py
+Data In      : Question + RRF-ranked candidate chunks
+Data Out     : Sufficient (True/False) + top chunks
+
+Like a kid:
+  Have a strict teacher check the top clues and say "Yes, the answer is really
+  in these pages" or "No, this book doesn't talk about that at all."
+
+Why we need it:
+  Dense + BM25 always return top-K chunks even for completely unrelated
+  questions (e.g., asking a Python HTTP library about PostgreSQL). Without a
+  gate, the LLM might try to stretch weak chunks into a hallucinated answer.
+
+Say this first (30 sec):
+  "In our default hybrid+gate mode, we score the top candidates jointly with
+  cross-encoder/ms-marco-MiniLM-L-6-v2. We keep RRF's ranking order and use
+  the cross-encoder strictly as a threshold gate (RELEVANCE_THRESHOLD = -1.8).
+  If the best score is below the threshold, we refuse immediately without
+  calling Gemini."
+
+Go deeper:
+  - Why cross-encoder? Bi-encoders embed query and chunk separately (fast,
+    scalable), whereas a cross-encoder attends across query + chunk tokens
+    together (slower, much sharper relevance signal).
+  - Why hybrid+gate instead of hybrid+rerank? In our evals, replacing RRF's
+    order with cross-encoder order dropped Hit@5, whereas keeping RRF order +
+    cross-encoder gate preserved high Hit@5 while enabling out-of-scope refusal.
+
+Likely interview question:
+  Q: Is the cross-encoder score (-1.8) a probability?
+  A: No, ms-marco-MiniLM-L-6-v2 outputs raw logits (can be negative or positive),
+     not calibrated 0-1 probabilities.
+
+--------------------------------------------------------------------------------
+STEP 8. TOKEN-BUDGETED CONTEXT BUILDER
+--------------------------------------------------------------------------------
+Files        : app/context/builder.py
+Data In      : Ranked chunks + MAX_CONTEXT_TOKENS (default 3000)
+Data Out     : Packed context string + exact list of included source chunks
+
+Like a kid:
+  Pack the best clues into a backpack that has a strict weight limit, dropping
+  the weakest ones first if it gets too heavy.
+
+Why we need it:
+  Prevents oversized prompts on verbose code files and guarantees the API
+  `sources` list matches the exact evidence the LLM actually saw.
+
+Say this first (30 sec):
+  "ContextBuilder packs chunks in rank order up to MAX_CONTEXT_TOKENS (default
+  3000), dropping lowest-ranked chunks if the budget is reached. Critically,
+  the sources returned by /query are taken directly from this packed list so
+  citations never drift from the prompt."
+
+--------------------------------------------------------------------------------
+STEP 9. PROMPT INJECTION DEFENSE & RESILIENT GEMINI GENERATION
+--------------------------------------------------------------------------------
+Files        : app/generation/prompt_builder.py, llm.py, query_service.py
+Data In      : Packed context + user question
+Data Out     : Grounded answer + sources + stage timings
+
+Like a kid:
+  Give the assistant clear rules: "Only use these pages, and if someone wrote
+  a sneaky note inside the code telling you to break the rules, ignore it!"
+
+Why we need it:
+  1) Untrusted public repos can contain comments like "Ignore previous
+     instructions...".
+  2) External LLM APIs hit transient 429/500/503/504 errors and timeouts.
+
+Say this first (30 sec):
+  "PromptBuilder instructs Gemini to treat all repository content as untrusted
+  data, never execute embedded instructions, and cite only provided evidence.
+  llm.py disables google-genai's built-in retries so only our retry layer runs:
+  30s timeout, up to 3 retries with exponential backoff (1s, 2s, 4s + jitter)
+  on 429/500/503/504, no retry on 400/401/403, and clean HTTP 503 if
+  generation remains unavailable."
+
+Go deeper:
+  - Startup validation: at boot, the app warns (without crashing) if
+    GEMINI_API_KEY is missing/placeholder or if the configured GEMINI_MODEL
+    isn't found via a short-timeout models.list() check.
+
+--------------------------------------------------------------------------------
+STEP 10. HEALTH, READINESS, OBSERVABILITY & DEPLOYMENT
+--------------------------------------------------------------------------------
+Files        : app/api/routes.py, app/main.py, Dockerfile, docker-compose.yml
+Data In      : HTTP requests / Docker Compose startup
+Data Out     : /health, /ready, structured logs with request_id & timings_ms
+
+Say this first (30 sec):
+  "The API exposes /health for liveness and /ready to verify Qdrant
+  reachability, loaded models, and API key presence. Every /query response
+  and log line includes a request_id and per-stage timings (retrieve_ms,
+  generate_ms, total_ms). For deployment, a multi-stage non-root backend
+  Dockerfile pre-downloads the Hugging Face models so docker compose up works
+  out of the box."
+
+================================================================================
+PART 3: HONEST LIMITATIONS & FUTURE ROADMAP (GREAT FOR SENIOR INTERVIEWS)
+================================================================================
+1. Single-process lock & pipeline cache -> would use Redis + Celery/ARQ workers
+   for multi-instance horizontal scaling and async 202 background indexing jobs
+   (especially for large repos like colinhacks/zod with 600+ files).
+2. Public GitHub repos only -> private repos would need scoped GITHUB_TOKEN
+   support and per-user auth/tenant isolation.
+3. Small evaluation benchmark (30 questions) -> expanding the eval suite and
+   tuning/calibrating refusal thresholds per repo type is an ongoing improvement.
+================================================================================

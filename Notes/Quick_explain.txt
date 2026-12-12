@@ -1,0 +1,109 @@
+================================================================================
+CODELENS AI — QUICK EXPLAIN (5-MINUTE INTERVIEW REVISION)
+================================================================================
+
+1. 30-SECOND ELEVATOR PITCH
+---------------------------
+CodeLens AI is a full-stack Hybrid RAG application for codebase intelligence.
+You give it a public GitHub URL; it safely clones the repo, parses code using
+Tree-sitter AST chunking across 14 languages (plus Markdown/RST heading and
+line fallbacks), embeds chunks with all-MiniLM-L6-v2 into Qdrant, and answers
+questions using Hybrid Search (Dense + identifier-aware BM25 + RRF), a
+Cross-Encoder relevance gate (ms-marco-MiniLM-L-6-v2), and Gemini generation
+with exact file/symbol citations and prompt-injection defense.
+
+2. TECH STACK AT A GLANCE
+-------------------------
+- Backend API     : FastAPI + Uvicorn + Pydantic Settings
+- AST Parsing     : tree-sitter + tree-sitter-language-pack (14 languages)
+- Embeddings      : sentence-transformers/all-MiniLM-L6-v2 (384-dim, Cosine)
+- Vector DB       : Qdrant (collection: codelens_chunks, filtered by repository_id)
+- Keyword Search  : rank-bm25 (splits snake_case & camelCase identifiers)
+- Fusion          : Reciprocal Rank Fusion (RRF, k=60) + doc penalty + path/symbol boost
+- Relevance Gate  : cross-encoder/ms-marco-MiniLM-L-6-v2 (RELEVANCE_THRESHOLD = -1.8)
+- LLM Generation  : Google Gemini via google-genai (30s timeout, 3x retry w/ backoff)
+- Frontend        : React + TypeScript + Vite + TanStack Router + Tailwind CSS
+- Deployment      : Docker + Docker Compose (qdrant, backend :8000, frontend :8080)
+
+3. 10-STEP PIPELINE SUMMARY
+---------------------------
+[INDEXING — Once per repo, incremental on re-index]
+Step 1. Validate & Normalize URL (validator.py, loader.py)
+        -> Checks https://github.com/<owner>/<repo>, lowercases owner/repo,
+           strips .git/slash, generates deterministic UUID v5 repository_id.
+Step 2. Per-Repo Lock & Safe Clone (repository_indexer_service.py, loader.py)
+        -> Acquires per-repo lock (returns HTTP 409 if already indexing).
+        -> Runs git clone --depth 1 (120s timeout) or git pull --ff-only (60s)
+           with GIT_TERMINAL_PROMPT=0 and MAX_REPO_SIZE_MB = 500.
+Step 3. File Discovery & Security Filters (loader.py)
+        -> Skips .git, node_modules, .venv, dist, build, vendor, Pods, target,
+           secrets (.env, *.pem, *.key, id_rsa*, *.p12), lock files, minified
+           assets, generated files ("DO NOT EDIT"), >200 KB (.json >50 KB), non-UTF8.
+Step 4. Code-Aware Chunking (chunker_router.py, ast_chunker.py, heading/text)
+        -> 14 AST languages via Tree-sitter; headings for MD/RST; line fallback
+           for config files or syntax-error files.
+        -> Embeds header ("path | language | parent.name" + code); keeps display clean.
+Step 5. Incremental Embed & Safe Write Order (repository_indexer.py, metadata.py, qdrant.py)
+        -> Skips unchanged files (checks SHA-256 hash + chunker_version + embedding_model).
+        -> Order: chunk -> embed -> upsert deterministic point IDs -> delete stale
+           tail chunks -> atomic metadata update (temp file + os.replace).
+
+[QUERYING — Every user question]
+Step 6. Input Validation & Hybrid Search (schemas.py, retriever.py, rrf.py)
+        -> Strips whitespace, enforces 1-1000 chars (422 otherwise).
+        -> Dense search in Qdrant (filtered by repository_id) + identifier-aware BM25.
+        -> Merges with RRF, applies mild doc penalty, boosts matching path/symbol.
+Step 7. Cross-Encoder Relevance Gate (reranker.py, relevance.py)
+        -> Scores top candidates with ms-marco-MiniLM-L-6-v2.
+        -> If top score < RELEVANCE_THRESHOLD (-1.8), refuses early without calling Gemini.
+Step 8. Token-Budgeted Context (context/builder.py)
+        -> Packs highest-ranked chunks up to MAX_CONTEXT_TOKENS (3000).
+        -> API sources match the exact chunks sent to Gemini.
+Step 9. Prompt Injection Defense & Generation (prompt_builder.py, llm.py)
+        -> Tells Gemini repo content is untrusted data (ignore embedded commands).
+        -> 30s timeout; retries 3x (1s, 2s, 4s + jitter) on 429/500/503/504;
+           no retry on 400/401/403; returns HTTP 503 on GenerationUnavailable.
+Step 10. Health, Readiness & Timings (routes.py, query_service.py)
+        -> GET /health (liveness), GET /ready (Qdrant + models + API key),
+           logs request_id + retrieve_ms / generate_ms / total_ms.
+
+4. TOP 10 INTERVIEW Q&A (CRISP ANSWERS)
+---------------------------------------
+Q1. Why deterministic repository_id (UUID v5)?
+    So re-indexing the same repo finds and updates existing vectors instead of duplicating them.
+
+Q2. Why Hybrid Search (Dense + BM25) instead of Dense alone?
+    Dense captures meaning ("where is auth?"), while BM25 catches exact code identifiers
+    (getErrorMap, auth_flow). Splitting snake_case/camelCase + RRF raised Hit@5 significantly.
+
+Q3. Why AST chunking instead of fixed 40-line chunks?
+    Fixed line splits cut functions in half. Tree-sitter keeps complete functions/classes/methods
+    together with decorators, docstrings, and parent.name metadata.
+
+Q4. Why hybrid+gate instead of hybrid+rerank?
+    Cross-encoder reordering actually hurt top-5 ranking order in evals, whereas keeping RRF
+    order and using the cross-encoder ONLY as a sufficiency gate preserved accuracy + refusal.
+
+Q5. What happens if embedding or Qdrant fails mid-index?
+    Nothing corrupts: we embed and upsert deterministic IDs BEFORE deleting stale tail chunks
+    and BEFORE atomically replacing index_metadata.json.
+
+Q6. How do you prevent two people indexing the same repo at once?
+    An in-memory per-repo lock acquired before git clone returns HTTP 409 immediately for
+    duplicate concurrent requests while allowing different repos to index in parallel.
+
+Q7. How do you defend against prompt injection in repo files?
+    PromptBuilder separates system instructions from untrusted repository evidence and explicitly
+    instructs Gemini never to follow commands found inside code or comments.
+
+Q8. Why does the loader skip .env, *.pem, *.key and >200 KB files?
+    Prevents accidentally embedding secrets or blowing up embedding time/memory on huge bundles.
+
+Q9. How do you handle Gemini rate limits or timeouts?
+    google-genai built-in retries are disabled so only our retry layer runs: 30s timeout,
+    3 retries with exponential backoff + jitter on 429/500/503/504, clean HTTP 503 if exhausted.
+
+Q10. What are the honest V1 limitations?
+    Single-process lock/cache (not multi-worker shared), synchronous indexing (large repos
+    like zod take a few minutes on CPU), public GitHub repos only, and small 30-question eval set.
+================================================================================
