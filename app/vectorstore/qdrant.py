@@ -42,6 +42,20 @@ class QdrantVectorStore:
                     distance=Distance.COSINE,
                 ),
             )
+        else:
+            existing_info = self.client.get_collection(
+                collection_name=self.collection_name
+            )
+            vectors_cfg = existing_info.config.params.vectors
+            if hasattr(vectors_cfg, "size") and (
+                vectors_cfg.size != vector_size
+                or vectors_cfg.distance != Distance.COSINE
+            ):
+                raise ValueError(
+                    f"Qdrant collection '{self.collection_name}' has "
+                    f"size={vectors_cfg.size}, distance={vectors_cfg.distance}; "
+                    f"expected size={vector_size}, distance={Distance.COSINE}."
+                )
 
         # Create indexes for fields used in filtered operations.
         self.client.create_payload_index(

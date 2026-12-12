@@ -1,10 +1,11 @@
 from contextlib import asynccontextmanager
 import logging
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from google import genai
 from google.genai import types
+from qdrant_client import QdrantClient
 
 from app.api.routes import router
 from app.core.config import settings
@@ -111,6 +112,31 @@ def root():
 def health():
     return {
         "status": "ok"
+    }
+
+
+@app.get("/ready")
+def ready():
+    try:
+        client = QdrantClient(
+            url=settings.qdrant_url,
+            api_key=settings.qdrant_api_key,
+            timeout=3,
+        )
+        client.get_collections()
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Qdrant unavailable: {type(exc).__name__}",
+        ) from exc
+
+    key_set = not is_placeholder_api_key(settings.gemini_api_key)
+    model_loaded = getattr(app.state, "embedding_service", None) is not None
+    return {
+        "status": "ready",
+        "qdrant": "ok",
+        "model_loaded": model_loaded,
+        "api_key_set": key_set,
     }
 
 
