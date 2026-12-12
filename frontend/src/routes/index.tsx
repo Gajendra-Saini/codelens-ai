@@ -13,7 +13,7 @@ export const Route = createFileRoute("/")({
     ],
   }),
   component: () => (
-    <main className="px-4 pb-24 sm:px-6">
+    <main className="px-4 pb-4 sm:px-6">
       <Workspace />
     </main>
   ),

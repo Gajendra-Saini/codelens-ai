@@ -14,9 +14,10 @@ interface Props {
   onChange: (v: string) => void;
   onSubmit: () => void;
   loading: boolean;
+  compact?: boolean;
 }
 
-export function QuestionInput({ value, onChange, onSubmit, loading }: Props) {
+export function QuestionInput({ value, onChange, onSubmit, loading, compact = false }: Props) {
   const [ph, setPh] = useState(0);
   const ref = useRef<HTMLTextAreaElement>(null);
 
@@ -38,16 +39,18 @@ export function QuestionInput({ value, onChange, onSubmit, loading }: Props) {
 
   return (
     <div>
-      <h2 className="mb-3 text-lg font-semibold tracking-tight">What do you want to understand?</h2>
+      {!compact && (
+        <h2 className="mb-3 text-lg font-semibold tracking-tight">What do you want to understand?</h2>
+      )}
       <div className="panel p-2 transition-colors focus-within:border-primary/40">
         <textarea
           ref={ref}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={onKey}
-          rows={3}
+          rows={compact ? 2 : 3}
           placeholder={PLACEHOLDERS[ph]}
-          className="w-full resize-none bg-transparent px-3 py-2.5 text-[15px] leading-relaxed outline-none placeholder:text-muted-foreground/60"
+          className="w-full resize-none bg-transparent px-3 py-2 text-[15px] leading-relaxed outline-none placeholder:text-muted-foreground/60"
         />
         <div className="flex items-center justify-between gap-2 px-2 pb-1">
           <span className="hidden items-center gap-1.5 text-xs text-muted-foreground sm:inline-flex">
