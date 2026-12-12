@@ -11,7 +11,7 @@ from app.indexing.indexer import Indexer
 from app.indexing.metadata import IndexMetadataStore
 from app.indexing.repository_indexer import RepositoryIndexer
 from app.repositories.loader import RepositoryLoader
-from app.repositories.text_chunker import TextChunker
+from app.repositories.chunker_router import ChunkerRouter
 from app.vectorstore.qdrant import QdrantVectorStore
 
 
@@ -49,8 +49,8 @@ class RepositoryIndexingService:
             metadata_store=metadata_store
         )
 
-        # Text chunking
-        chunker = TextChunker()
+        # Code-aware chunking router
+        chunker = ChunkerRouter()
 
         # Embeddings
         embedding_service = (

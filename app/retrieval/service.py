@@ -2,7 +2,7 @@
 
 from app.core.config import settings
 from app.repositories.loader import RepositoryLoader
-from app.repositories.text_chunker import TextChunker
+from app.repositories.chunker_router import ChunkerRouter
 from app.embeddings.service import EmbeddingService
 from app.vectorstore.qdrant import QdrantVectorStore
 
@@ -46,7 +46,7 @@ class RetrievalService:
             )
         )
 
-        self.chunker = TextChunker()
+        self.chunker = ChunkerRouter()
 
         self.retriever = retriever
 

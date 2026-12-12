@@ -11,7 +11,7 @@ from app.indexing.repository_indexer import RepositoryIndexer
 from app.indexing.repository_indexer_service import RepositoryIndexingService
 from app.repositories.loader import RepositoryLoader
 from app.repositories.models import Repository
-from app.repositories.text_chunker import TextChunker
+from app.repositories.chunker_router import ChunkerRouter
 from app.retrieval.service import RetrievalService
 from app.vectorstore.qdrant import QdrantVectorStore
 from eval.metrics import compute_metrics
@@ -134,7 +134,7 @@ def run_evaluation(
     )
     embedding_service = EmbeddingService()
     vector_store = QdrantVectorStore(collection_name=collection_name)
-    chunker = TextChunker()
+    chunker = ChunkerRouter()
     indexer = Indexer(metadata_store=IndexMetadataStore(metadata_path=str(eval_meta)))
     repo_indexer = RepositoryIndexer(
         indexer=indexer,

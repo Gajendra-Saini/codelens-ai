@@ -108,7 +108,7 @@ class RepositoryIndexer:
         # -----------------------------------------
 
         texts = [
-            chunk.content
+            chunk.embedding_text or chunk.content
             for chunk in chunks
         ]
 
