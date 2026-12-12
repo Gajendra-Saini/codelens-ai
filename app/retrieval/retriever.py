@@ -2,6 +2,7 @@
 # It combines dense vector search and BM25 search,
 # fuses their rankings with RRF, and reranks candidates.
 
+from pathlib import Path
 import re
 
 from rank_bm25 import BM25Okapi
@@ -173,11 +174,51 @@ class Retriever:
     # Full retrieval pipeline
     # -----------------------------
 
+    def _is_doc_path(self, path_str: str) -> bool:
+        return Path(path_str).suffix.lower() in {".md", ".rst", ".txt"}
+
+    def _is_doc_query(self, query: str) -> bool:
+        q = query.lower()
+        return any(
+            w in q
+            for w in ("readme", "architecture", "documentation", "docs", "markdown")
+        )
+
+    def _matches_query_hint(self, query: str, chunk) -> bool:
+        q = query.lower()
+        path_str = str(getattr(chunk, "path", "")).lower()
+        stem = Path(path_str).stem
+        if stem and len(stem) >= 3 and stem in q:
+            return True
+        name = getattr(chunk, "name", None)
+        if isinstance(name, str) and len(name) >= 3 and name.lower() in q:
+            return True
+        parent = getattr(chunk, "parent", None)
+        if isinstance(parent, str) and len(parent) >= 3 and parent.lower() in q:
+            return True
+        return False
+
+    def _rank_rrf_candidates(self, query: str, rrf_results):
+        doc_query = self._is_doc_query(query)
+        scored = []
+        for chunk_id, score in rrf_results:
+            if chunk_id not in self.chunk_lookup:
+                continue
+            chunk = self.chunk_lookup[chunk_id]
+            adj = float(score)
+            if not doc_query and self._is_doc_path(str(chunk_id[0])):
+                adj *= 0.45
+            if self._matches_query_hint(query, chunk):
+                adj *= 1.5
+            scored.append((chunk_id, adj, chunk))
+        scored.sort(key=lambda x: x[1], reverse=True)
+        return scored
+
     def retrieve(
         self,
         query: str,
         limit: int = 5,
-        candidate_limit: int = 20,
+        candidate_limit: int = 30,
         mode: str = "hybrid+rerank",
     ):
         if mode == "dense":
@@ -259,26 +300,19 @@ class Retriever:
         )
 
         # 4. Convert RRF IDs into
-        #    (chunk_id, chunk) pairs
+        #    (chunk_id, chunk) pairs with doc penalty & path/symbol boost
 
-        candidates = [
-            (
-                chunk_id,
-                self.chunk_lookup[chunk_id],
-            )
-            for chunk_id, score in rrf_results
-            if chunk_id in self.chunk_lookup
-        ]
+        ranked = self._rank_rrf_candidates(query, rrf_results)
+        candidates = [(chunk_id, chunk) for chunk_id, _, chunk in ranked]
 
         if mode == "hybrid":
-            score_map = dict(rrf_results)
             return [
                 {
                     "id": chunk_id,
-                    "score": float(score_map[chunk_id]),
+                    "score": adj,
                     "chunk": chunk,
                 }
-                for chunk_id, chunk in candidates[:limit]
+                for chunk_id, adj, chunk in ranked[:limit]
             ]
 
         # 5. Cross-encoder reranking
@@ -286,7 +320,16 @@ class Retriever:
         reranked_results = self.reranker.rerank(
             query=query,
             candidates=candidates,
-            limit=limit,
+            limit=max(limit, min(len(candidates), 15)),
         )
 
-        return reranked_results
+        doc_query = self._is_doc_query(query)
+        for item in reranked_results:
+            chunk = item["chunk"]
+            if not doc_query and self._is_doc_path(str(item["id"][0])):
+                item["score"] = float(item["score"]) - 2.0
+            if self._matches_query_hint(query, chunk):
+                item["score"] = float(item["score"]) + 1.5
+
+        reranked_results.sort(key=lambda x: float(x["score"]), reverse=True)
+        return reranked_results[:limit]

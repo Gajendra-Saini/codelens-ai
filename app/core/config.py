@@ -21,7 +21,7 @@ class Settings(BaseSettings):
 
     max_repo_size_mb: int = 500
 
-    relevance_threshold: float = -5.0
+    relevance_threshold: float = -1.8
 
     max_context_tokens: int = 3000
 
