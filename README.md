@@ -51,7 +51,7 @@ User Question ─▶ Hybrid Retrieval (Dense + BM25 + RRF + doc penalty + path/s
 
 Default production retrieval mode: **`hybrid+gate`** (`RELEVANCE_THRESHOLD=-1.8`).
 
-### P2 Baseline (`dev` split, `v2-lines-40-5`, `eval/results/baseline.md`)
+### P2 Baseline (`dev` split, `v2-lines-40-5`)
 
 | Config | Hit@1 | Hit@3 | Hit@5 | MRR | Symbol@5 | DocShare@5 | Refusal (Overall) | Refusal (Easy / Hard) |
 |---|---|---|---|---|---|---|---|---|
@@ -60,7 +60,7 @@ Default production retrieval mode: **`hybrid+gate`** (`RELEVANCE_THRESHOLD=-1.8`
 | hybrid | 5/16 (31.2%) | 8/16 (50.0%) | 9/16 (56.2%) | 0.429 | n/a | 0.700 | n/a | n/a |
 | hybrid+rerank | 3/16 (18.8%) | 5/16 (31.2%) | 8/16 (50.0%) | 0.302 | n/a | 0.544 | 16/20 (80.0%) | 1/3 (33.3%) / 0/1 (0.0%) |
 
-### P3 AST-Only (`dev` split, `v3-ast-headings-lines`, `eval/results/p3-after.md`)
+### P3 AST-Only (`dev` split, `v3-ast-headings-lines`)
 
 | Config | Hit@1 | Hit@3 | Hit@5 | MRR | Symbol@5 | DocShare@5 | Refusal (Overall) | Refusal (Easy / Hard) |
 |---|---|---|---|---|---|---|---|---|
@@ -69,7 +69,7 @@ Default production retrieval mode: **`hybrid+gate`** (`RELEVANCE_THRESHOLD=-1.8`
 | hybrid | 6/16 (37.5%) | 8/16 (50.0%) | 10/16 (62.5%) | 0.481 | 2/15 (13.3%) | 0.613 | n/a | n/a |
 | hybrid+rerank | 1/16 (6.2%) | 4/16 (25.0%) | 7/16 (43.8%) | 0.193 | 3/14 (21.4%) | 0.500 | 16/20 (80.0%) | 1/3 (33.3%) / 0/1 (0.0%) |
 
-### P4 Final (`dev` split, `v3-ast-headings-lines`, `eval/results/final-comparison.md`)
+### P4 Final (`dev` split, `v3-ast-headings-lines`)
 
 | Config | Hit@1 | Hit@3 | Hit@5 | MRR | Symbol@5 | DocShare@5 | Refusal (Overall) | Refusal (Easy / Hard) | Ans. Wrongly Refused |
 |---|---|---|---|---|---|---|---|---|---|
@@ -80,7 +80,7 @@ Default production retrieval mode: **`hybrid+gate`** (`RELEVANCE_THRESHOLD=-1.8`
 | hybrid+gate | 9/16 (56.2%) | 11/16 (68.8%) | 13/16 (81.2%) | 0.653 | 6/14 (42.9%) | 0.062 | 18/20 (90.0%) | 3/3 (100.0%) / 0/1 (0.0%) | 1 |
 | hybrid+blend | 6/16 (37.5%) | 9/16 (56.2%) | 9/16 (56.2%) | 0.458 | 4/14 (28.6%) | 0.360 | 18/20 (90.0%) | 3/3 (100.0%) / 0/1 (0.0%) | 1 |
 
-### `holdout` Split (`hybrid+gate`, `eval/results/holdout-gate.md`)
+### `holdout` Split (`hybrid+gate`)
 
 | Config | Hit@1 | Hit@3 | Hit@5 | MRR | Symbol@5 | DocShare@5 | Refusal (Overall) | Refusal (Easy / Hard) | Ans. Wrongly Refused |
 |---|---|---|---|---|---|---|---|---|---|
@@ -95,13 +95,11 @@ Default production retrieval mode: **`hybrid+gate`** (`RELEVANCE_THRESHOLD=-1.8`
 
 ## Limitations and evaluation notes
 - **Small evaluation set**: 30 total questions (24 answerable + 6 unanswerable across `dev` and `holdout`).
-- **Holdout inspected twice**: `holdout` was evaluated once at the end of P4 (`eval/results/holdout-final.md`) and a second time after adding `hybrid+gate` (`eval/results/holdout-gate.md`).
+- **Holdout inspected twice**: `holdout` was evaluated once at the end of P4 and a second time after adding `hybrid+gate`.
 - **Refusal gate behavior**: The threshold (`-1.8`) was tuned on 4 `dev` negatives; on `holdout`, `hybrid+gate` refused 0 of 2 unanswerable questions and wrongly refused 2 answerable questions.
 - **Attribution of gains**: AST chunking alone (P3) moved `dev` `hybrid` Hit@5 from `9/16` to `10/16` (and `hybrid+rerank` from `8/16` to `7/16`); most retrieval gain came from P4 retrieval tuning (doc penalty, identifier-aware BM25, path/symbol boost, and `hybrid+gate`).
 - **Live smoke query status**: Go (`gorilla/mux`) and TypeScript (`nanostores/nanostores`) returned `sufficient=True` with 5 sources; Java (`perwendel/spark`) indexed 197 files with AST symbols in Qdrant, and both Java `/query` calls timed out on upstream Gemini (`504`).
 - **Single instance & public repos only**: Per-repo lock and pipeline cache live in single-process memory; `GIT_TERMINAL_PROMPT=0` prevents hangs, and private repo authentication is not implemented.
-- **Unimplemented scope**: P5 (async `202` jobs, repo list/delete endpoints, GitHub blob links), P8 (agent layer), and P6 extras (CORS from env, rate limiting, API key auth header, model warmup, embedding normalization/truncation warning, clone-size-after-pull) are not implemented.
-- **CI**: `.github/workflows/ci.yml` has been added, but has not run on GitHub Actions yet.
 
 ## License
 [MIT](LICENSE)
