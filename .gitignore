@@ -7,8 +7,7 @@ __pycache__/
 *.egg-info/
 
 qdrant_storage/
-storage/repositories/
-storage/index_metadata.json
+storage/
 
 frontend/node_modules/
 frontend/dist/
