@@ -2,15 +2,18 @@
 # It connects the loader, chunker, embedding, metadata, and Qdrant services.
 
 
+import re
 import threading
-from uuid import UUID
+from pathlib import Path
+from uuid import UUID, uuid4
 
-from app.core.exceptions import RepositoryIndexingInProgressError
+from app.core.exceptions import InvalidRepositoryUrlError, RepositoryIndexingInProgressError
 from app.embeddings.service import EmbeddingService
 from app.indexing.indexer import Indexer
 from app.indexing.metadata import IndexMetadataStore
 from app.indexing.repository_indexer import RepositoryIndexer
 from app.repositories.loader import RepositoryLoader
+from app.repositories.models import Repository
 from app.repositories.chunker_router import ChunkerRouter
 from app.vectorstore.qdrant import QdrantVectorStore
 
@@ -92,6 +95,43 @@ class RepositoryIndexingService:
                 self._repo_locks[lock_key] = lock
             return lock
 
+    def _index_loaded_repository(self, repository: Repository):
+        # Discover supported files
+        file_paths = self.repository_loader.discover_files(repository)
+
+        # Convert paths -> CodeFile objects
+        code_files = self.repository_loader.build_code_files(
+            repository,
+            file_paths,
+        )
+
+        # Keep track of files currently present
+        current_file_paths = set()
+        results = []
+
+        # Index each file
+        for code_file in code_files:
+            file_path = str(code_file.path)
+            current_file_paths.add(file_path)
+            result = self.repository_indexer.index_file(
+                repository_id=str(repository.id),
+                code_file=code_file,
+            )
+            results.append(result)
+
+        # Remove files that disappeared from repository
+        deleted_files = self.repository_indexer.remove_deleted_files(
+            repository_id=str(repository.id),
+            current_file_paths=current_file_paths,
+        )
+
+        return {
+            "repository_id": str(repository.id),
+            "files_found": len(code_files),
+            "results": results,
+            "deleted_files": list(deleted_files),
+        }
+
     def index_repository(self, repo_url: str):
 
         lock_key = self._resolve_lock_key(repo_url)
@@ -104,54 +144,44 @@ class RepositoryIndexingService:
 
         try:
             # 1. Clone or update repository
-            repository = self.repository_loader.clone(
-                repo_url
-            )
-
-            # 2. Discover supported files
-            file_paths = self.repository_loader.discover_files(
-                repository
-            )
-
-            # 3. Convert paths → CodeFile objects
-            code_files = self.repository_loader.build_code_files(
-                repository,
-                file_paths,
-            )
-
-            # 4. Keep track of files currently present
-            current_file_paths = set()
-
-            results = []
-
-            # 5. Index each file
-            for code_file in code_files:
-
-                file_path = str(code_file.path)
-
-                current_file_paths.add(file_path)
-
-                result = self.repository_indexer.index_file(
-                    repository_id=str(repository.id),
-                    code_file=code_file,
-                )
-
-                results.append(result)
-
-            # 6. Remove files that disappeared from repository
-            deleted_files = (
-                self.repository_indexer.remove_deleted_files(
-                    repository_id=str(repository.id),
-                    current_file_paths=current_file_paths,
-                )
-            )
-
-            # 7. Return summary
-            return {
-                "repository_id": str(repository.id),
-                "files_found": len(code_files),
-                "results": results,
-                "deleted_files": list(deleted_files),
-            }
+            repository = self.repository_loader.clone(repo_url)
+            return self._index_loaded_repository(repository)
         finally:
             lock.release()
+
+    def index_uploaded_files(
+        self,
+        project_name: str,
+        files: list[tuple[str, str]],
+    ):
+        if not files:
+            raise InvalidRepositoryUrlError("Please upload at least one file.")
+
+        repo_id = uuid4()
+        storage_root = Path(self.repository_loader.storage_dir)
+        dest_dir = (storage_root / str(repo_id)).resolve()
+        dest_dir.mkdir(parents=True, exist_ok=True)
+
+        written = 0
+        for raw_path, content in files:
+            clean_rel = raw_path.replace("\\", "/").lstrip("/")
+            parts = [p for p in clean_rel.split("/") if p and p not in (".", "..")]
+            if not parts:
+                continue
+            target = (dest_dir / Path(*parts)).resolve()
+            if not str(target).startswith(str(dest_dir)):
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(content, encoding="utf-8")
+            written += 1
+
+        if written == 0:
+            raise InvalidRepositoryUrlError("No valid files found in upload.")
+
+        safe_name = re.sub(r"[^a-zA-Z0-9._-]+", "-", project_name).strip("-") or "uploaded-project"
+        repository = Repository(
+            id=repo_id,
+            url=f"upload://{safe_name}",
+            path=dest_dir,
+        )
+        return self._index_loaded_repository(repository)

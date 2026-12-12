@@ -3,10 +3,14 @@ import { Github, ScanSearch } from "lucide-react";
 import { GITHUB_URL } from "@/lib/config";
 
 export function Navbar() {
+  const goHome = () => {
+    window.dispatchEvent(new CustomEvent("codelens:go-home"));
+  };
+
   return (
     <header className="sticky top-0 z-20 border-b border-border bg-background/70 backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6">
-        <Link to="/" className="flex items-center gap-2.5">
+        <Link to="/" onClick={goHome} className="flex items-center gap-2.5">
           <span className="grid size-7 place-items-center rounded-md border border-border bg-surface">
             <ScanSearch className="size-4 text-primary" />
           </span>
@@ -20,6 +24,7 @@ export function Navbar() {
         <nav className="flex items-center gap-1 text-sm">
           <Link
             to="/"
+            onClick={goHome}
             className="rounded-md px-3 py-1.5 text-muted-foreground transition-colors hover:text-foreground"
             activeProps={{ className: "text-foreground" }}
             activeOptions={{ exact: true }}

@@ -1,7 +1,9 @@
 from contextlib import asynccontextmanager
 import logging
+import time
+from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from google import genai
 from google.genai import types
@@ -78,6 +80,16 @@ async def lifespan(app: FastAPI):
     app.state.repository_indexing_service = None
     app.state.retrieval_service = None
 
+    if settings.preload_models:
+        from app.embeddings.service import EmbeddingService
+        from app.retrieval.service import RetrievalService
+
+        embedding_service = EmbeddingService()
+        app.state.embedding_service = embedding_service
+        app.state.retrieval_service = RetrievalService(
+            embedding_service=embedding_service
+        )
+
     yield
 
     # Application shutdown
@@ -92,13 +104,29 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:8080",
-    ],
+    allow_origins=settings.cors_origin_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def request_logging_middleware(request: Request, call_next):
+    request_id = request.headers.get("x-request-id") or uuid4().hex[:12]
+    start = time.perf_counter()
+    response = await call_next(request)
+    duration_ms = round((time.perf_counter() - start) * 1000, 2)
+    response.headers["X-Request-ID"] = request_id
+    logger.info(
+        "http request_id=%s method=%s path=%s status=%s duration_ms=%.2f",
+        request_id,
+        request.method,
+        request.url.path,
+        response.status_code,
+        duration_ms,
+    )
+    return response
 
 
 @app.get("/")

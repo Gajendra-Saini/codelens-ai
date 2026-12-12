@@ -1,14 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { PanelLeft, Trash2 } from "lucide-react";
+import { FolderUp, Github, PanelLeft, Trash2 } from "lucide-react";
 import {
   ApiError,
   indexRepository,
   queryRepository,
+  uploadRepository,
   type ApiErrorKind,
+  type HistoryTurn,
+  type UploadedFilePayload,
 } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Hero } from "./Hero";
 import { RepositoryInput } from "./RepositoryInput";
+import { FileUploadInput } from "./FileUploadInput";
 import { ErrorMessage, IndexingStatus, LoadingState } from "./States";
 import { RepositoryHeader } from "./RepositoryHeader";
 import { QuestionInput } from "./QuestionInput";
@@ -33,6 +37,13 @@ const QUERY_STEPS = [
   "Running hybrid Qdrant + BM25 search",
   "Scoring relevance with cross-encoder gate",
   "Synthesizing grounded answer with Gemini",
+];
+
+const DEMO_REPOS = [
+  {
+    label: "Gajendra-Saini/testingcodelens",
+    url: "https://github.com/Gajendra-Saini/testingcodelens",
+  },
 ];
 
 const MAX_AUTO_ATTEMPTS = 3;
@@ -68,10 +79,36 @@ function saveConversations(conversations: Conversation[]) {
   }
 }
 
+function getChatIdFromUrl(): string | null {
+  if (typeof window === "undefined") return null;
+  return new URLSearchParams(window.location.search).get("chat");
+}
+
+function setChatIdInUrl(chatId: string | null) {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  if (chatId) {
+    url.searchParams.set("chat", chatId);
+  } else {
+    url.searchParams.delete("chat");
+  }
+  const next = `${url.pathname}${url.search}`;
+  if (`${window.location.pathname}${window.location.search}` !== next) {
+    window.history.pushState({ chatId }, "", next);
+  }
+}
+
 export function Workspace() {
   const [conversations, setConversations] = useState<Conversation[]>(() => loadConversations());
-  const [activeId, setActiveId] = useState<string | null>(() => loadConversations()[0]?.id ?? null);
+  const [activeId, setActiveId] = useState<string | null>(() => {
+    const fromUrl = getChatIdFromUrl();
+    if (!fromUrl) return null;
+    const saved = loadConversations();
+    return saved.some((c) => c.id === fromUrl) ? fromUrl : null;
+  });
   const [switching, setSwitching] = useState(false);
+  const [inputMode, setInputMode] = useState<"github" | "upload">("github");
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const [indexing, setIndexing] = useState(false);
@@ -89,6 +126,36 @@ export function Workspace() {
   useEffect(() => {
     saveConversations(conversations);
   }, [conversations]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const chatId = getChatIdFromUrl();
+      setActiveId(chatId);
+      setSwitching(false);
+      setJustIndexed(false);
+    };
+    const onGoHome = () => {
+      setActiveId(null);
+      setSwitching(false);
+      setJustIndexed(false);
+      setIndexError(null);
+      setChatIdInUrl(null);
+    };
+    window.addEventListener("popstate", onPopState);
+    window.addEventListener("codelens:go-home", onGoHome);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+      window.removeEventListener("codelens:go-home", onGoHome);
+    };
+  }, []);
+
+  const selectConversation = (id: string | null) => {
+    setActiveId(id);
+    setSwitching(false);
+    setJustIndexed(false);
+    setIndexError(null);
+    setChatIdInUrl(id);
+  };
 
   const updateMessages = (convId: string, updater: (prev: QaEntry[]) => QaEntry[]) => {
     setConversations((prev) =>
@@ -122,8 +189,7 @@ export function Workspace() {
         messages: [],
       };
       setConversations((prev) => [newConv, ...prev]);
-      setActiveId(newConv.id);
-      setSwitching(false);
+      selectConversation(newConv.id);
       setJustIndexed(true);
       setQuestion("");
     } catch (e) {
@@ -134,7 +200,13 @@ export function Workspace() {
     }
   };
 
-  const executeQuery = async (convId: string, repoId: string, entryId: string, q: string) => {
+  const executeQuery = async (
+    convId: string,
+    repoId: string,
+    entryId: string,
+    q: string,
+    history: HistoryTurn[] = [],
+  ) => {
     for (let attempt = 1; attempt <= MAX_AUTO_ATTEMPTS; attempt++) {
       updateMessages(convId, (prev) =>
         prev.map((item) =>
@@ -145,7 +217,7 @@ export function Workspace() {
       );
 
       try {
-        const res = await queryRepository(repoId, q);
+        const res = await queryRepository(repoId, q, history);
         updateMessages(convId, (prev) =>
           prev.map((item) =>
             item.id === entryId ? { ...item, status: "done", answer: res } : item,
@@ -155,7 +227,9 @@ export function Workspace() {
       } catch (e) {
         const kind = kindOf(e);
         const detail = detailOf(e);
-        const canRetry = kind === "unavailable" && attempt < MAX_AUTO_ATTEMPTS;
+        const canRetry =
+          (kind === "unavailable" || kind === "llm_unavailable") &&
+          attempt < MAX_AUTO_ATTEMPTS;
         if (canRetry) {
           await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
           continue;
@@ -172,9 +246,16 @@ export function Workspace() {
     }
   };
 
+  const recentHistoryFor = (messages: QaEntry[], excludeId?: string): HistoryTurn[] =>
+    messages
+      .filter((m) => m.id !== excludeId && m.status === "done" && m.answer?.sufficient)
+      .slice(-3)
+      .map((m) => ({ question: m.question, answer: m.answer!.answer }));
+
   const runQuery = async (q = question.trim()) => {
     if (!activeConv || !q || asking) return;
     const entryId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const history = recentHistoryFor(activeConv.messages);
     setJustIndexed(false);
     setQuestion("");
     updateMessages(activeConv.id, (prev) => [
@@ -182,12 +263,13 @@ export function Workspace() {
       { id: entryId, question: q, status: "loading", attempt: 1 },
     ]);
     setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }), 60);
-    await executeQuery(activeConv.id, activeConv.repoData.repository_id, entryId, q);
+    await executeQuery(activeConv.id, activeConv.repoData.repository_id, entryId, q, history);
   };
 
   const retryEntry = (entry: QaEntry) => {
     if (!activeConv || asking) return;
-    void executeQuery(activeConv.id, activeConv.repoData.repository_id, entry.id, entry.question);
+    const history = recentHistoryFor(activeConv.messages, entry.id);
+    void executeQuery(activeConv.id, activeConv.repoData.repository_id, entry.id, entry.question, history);
   };
 
   const deleteConversation = (convId: string) => {
@@ -195,7 +277,9 @@ export function Workspace() {
     setConversations((prev) => {
       const next = prev.filter((c) => c.id !== convId);
       if (activeId === convId) {
-        setActiveId(next[0]?.id ?? null);
+        const nextId = next[0]?.id ?? null;
+        setActiveId(nextId);
+        setChatIdInUrl(nextId);
       }
       return next;
     });
@@ -206,21 +290,132 @@ export function Workspace() {
     updateMessages(activeConv.id, () => []);
   };
 
+  const goHome = () => {
+    setActiveId(null);
+    setSwitching(false);
+    setJustIndexed(false);
+    setIndexError(null);
+    setMobileSidebarOpen(false);
+    setChatIdInUrl(null);
+  };
+
   const startNewRepo = () => {
     setSwitching(true);
     setIndexError(null);
     setMobileSidebarOpen(false);
   };
 
+  const syncCurrentRepo = async () => {
+    if (!activeConv || indexing || asking) return;
+    setIndexing(true);
+    setIndexError(null);
+    setIndexErrorDetail(undefined);
+    try {
+      const data = await indexRepository(activeConv.repoUrl);
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === activeConv.id ? { ...c, repoData: data, updatedAt: Date.now() } : c,
+        ),
+      );
+      setJustIndexed(true);
+    } catch (e) {
+      setIndexError(kindOf(e));
+      setIndexErrorDetail(detailOf(e));
+    } finally {
+      setIndexing(false);
+    }
+  };
+
+  const runUpload = async (projectName: string, files: UploadedFilePayload[]) => {
+    setIndexing(true);
+    setIndexError(null);
+    setIndexErrorDetail(undefined);
+    try {
+      const data = await uploadRepository(projectName, files);
+      const displayUrl = `upload://${projectName}`;
+      const newConv: Conversation = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        repoUrl: displayUrl,
+        repoData: data,
+        title: shortRepoName(displayUrl),
+        updatedAt: Date.now(),
+        messages: [],
+      };
+      setConversations((prev) => [newConv, ...prev]);
+      selectConversation(newConv.id);
+      setJustIndexed(true);
+      setQuestion("");
+    } catch (e) {
+      setIndexError(kindOf(e));
+      setIndexErrorDetail(detailOf(e));
+    } finally {
+      setIndexing(false);
+    }
+  };
+
   const indexForm = (
-    <div className="space-y-4">
-      <RepositoryInput
-        key={switching ? "switch" : "initial"}
-        loading={indexing}
-        initialValue={lastUrl.current}
-        onSubmit={runIndex}
-        onCancel={activeConv ? () => { setSwitching(false); setIndexError(null); } : undefined}
-      />
+    <div className="w-full space-y-4">
+      <div className="flex justify-center">
+        <div className="inline-flex rounded-lg border border-border bg-surface/60 p-1">
+          <button
+            type="button"
+            onClick={() => { setInputMode("github"); setIndexError(null); }}
+            disabled={indexing}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              inputMode === "github"
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Github className="size-3.5" /> GitHub Repo
+          </button>
+          <button
+            type="button"
+            onClick={() => { setInputMode("upload"); setIndexError(null); }}
+            disabled={indexing}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              inputMode === "upload"
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <FolderUp className="size-3.5" /> Upload Files / Folder
+          </button>
+        </div>
+      </div>
+
+      {inputMode === "github" ? (
+        <>
+          <RepositoryInput
+            key={switching ? "switch" : "initial"}
+            loading={indexing}
+            initialValue={lastUrl.current}
+            onSubmit={runIndex}
+            onCancel={activeConv ? () => { setSwitching(false); setIndexError(null); } : undefined}
+          />
+          {!indexing && (
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-xs text-muted-foreground">
+              <span>Try an example:</span>
+              {DEMO_REPOS.map((demo) => (
+                <button
+                  key={demo.url}
+                  type="button"
+                  onClick={() => runIndex(demo.url)}
+                  className="rounded-md border border-border bg-surface/60 px-2.5 py-1 font-mono text-[11px] text-foreground transition-colors hover:border-primary/40 hover:bg-surface"
+                >
+                  {demo.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      ) : (
+        <FileUploadInput
+          loading={indexing}
+          onSubmit={runUpload}
+          onCancel={activeConv ? () => { setSwitching(false); setIndexError(null); } : undefined}
+        />
+      )}
       {indexing && (
         <LoadingState
           label="Indexing repository..."
@@ -240,19 +435,32 @@ export function Workspace() {
 
   if (!activeConv && !switching) {
     return (
-      <div className="mx-auto flex max-w-5xl gap-6 pt-6">
+      <div className="mx-auto flex max-w-6xl gap-6 pt-6">
         {conversations.length > 0 && (
           <ConversationSidebar
             conversations={conversations}
             activeId={activeId}
-            onSelect={(id) => { setActiveId(id); setSwitching(false); }}
-            onNewChat={startNewRepo}
+            onSelect={(id) => selectConversation(id)}
+            onNewChat={goHome}
             onDelete={deleteConversation}
+            desktopOpen={desktopSidebarOpen}
             mobileOpen={mobileSidebarOpen}
             onCloseMobile={() => setMobileSidebarOpen(false)}
           />
         )}
         <div className="mx-auto flex max-w-2xl flex-1 flex-col items-center gap-12 pt-10 sm:pt-16">
+          {conversations.length > 0 && (
+            <div className="flex w-full items-center justify-start lg:hidden">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setMobileSidebarOpen(true)}
+                className="gap-2"
+              >
+                <PanelLeft className="size-4" /> History ({conversations.length})
+              </Button>
+            </div>
+          )}
           <Hero />
           {indexForm}
         </div>
@@ -265,20 +473,30 @@ export function Workspace() {
       <ConversationSidebar
         conversations={conversations}
         activeId={activeId}
-        onSelect={(id) => { setActiveId(id); setSwitching(false); setJustIndexed(false); }}
-        onNewChat={startNewRepo}
+        onSelect={(id) => selectConversation(id)}
+        onNewChat={goHome}
         onDelete={deleteConversation}
+        desktopOpen={desktopSidebarOpen}
         mobileOpen={mobileSidebarOpen}
         onCloseMobile={() => setMobileSidebarOpen(false)}
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="mb-4 flex items-center gap-2 lg:hidden">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setDesktopSidebarOpen((o) => !o)}
+            className="hidden gap-2 lg:inline-flex"
+          >
+            <PanelLeft className="size-4" />
+            {desktopSidebarOpen ? "Hide sidebar" : `History (${conversations.length})`}
+          </Button>
           <Button
             variant="outline"
             size="sm"
             onClick={() => setMobileSidebarOpen(true)}
-            className="gap-2"
+            className="gap-2 lg:hidden"
           >
             <PanelLeft className="size-4" /> History ({conversations.length})
           </Button>
@@ -292,14 +510,17 @@ export function Workspace() {
               repoUrl={activeConv.repoUrl}
               repositoryId={activeConv.repoData.repository_id}
               filesFound={activeConv.repoData.files_found}
+              onHome={goHome}
               onChange={startNewRepo}
+              onSync={syncCurrentRepo}
+              syncing={indexing}
             />
           )}
 
           {justIndexed && !switching && activeConv && <IndexingStatus data={activeConv.repoData} />}
 
           {activeConv && !switching && activeConv.messages.length === 0 && (
-            <ExampleQuestions onPick={setQuestion} />
+            <ExampleQuestions onPick={(q) => void runQuery(q)} />
           )}
 
           {activeConv && activeConv.messages.length > 0 && (
@@ -341,7 +562,14 @@ export function Workspace() {
                       onRetry={() => retryEntry(entry)}
                     />
                   )}
-                  {entry.status === "done" && entry.answer && <AnswerCard data={entry.answer} />}
+                  {entry.status === "done" && entry.answer && (
+                    <AnswerCard
+                      data={entry.answer}
+                      repoUrl={activeConv.repoUrl}
+                      onRegenerate={() => retryEntry(entry)}
+                      regenerating={asking}
+                    />
+                  )}
                 </div>
               ))}
             </div>

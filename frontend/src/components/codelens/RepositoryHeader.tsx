@@ -1,4 +1,4 @@
-import { Check, Copy, RefreshCw } from "lucide-react";
+import { ArrowLeft, Check, Copy, Loader2, RefreshCw, RotateCw } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
@@ -7,11 +7,25 @@ interface Props {
   repositoryId: string;
   filesFound: number;
   onChange: () => void;
+  onHome?: () => void;
+  onSync?: () => void;
+  syncing?: boolean;
 }
 
-export function RepositoryHeader({ repoUrl, repositoryId, filesFound, onChange }: Props) {
+export function RepositoryHeader({
+  repoUrl,
+  repositoryId,
+  filesFound,
+  onChange,
+  onHome,
+  onSync,
+  syncing = false,
+}: Props) {
   const [copied, setCopied] = useState(false);
-  const display = repoUrl.replace(/^https?:\/\//, "").replace(/\.git$/, "").replace(/\/$/, "");
+  const isUpload = repoUrl.startsWith("upload://");
+  const display = isUpload
+    ? `Uploaded: ${repoUrl.slice("upload://".length)}`
+    : repoUrl.replace(/^https?:\/\//, "").replace(/\.git$/, "").replace(/\/$/, "");
 
   const copy = async () => {
     await navigator.clipboard?.writeText(repositoryId);
@@ -39,9 +53,22 @@ export function RepositoryHeader({ repoUrl, repositoryId, filesFound, onChange }
           </button>
         </div>
       </div>
-      <Button variant="outline" size="sm" onClick={onChange} className="self-start sm:self-center">
-        <RefreshCw className="size-3.5" /> Change repository
-      </Button>
+      <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+        {onHome && (
+          <Button variant="ghost" size="sm" onClick={onHome} disabled={syncing}>
+            <ArrowLeft className="size-3.5" /> Home
+          </Button>
+        )}
+        {onSync && !isUpload && (
+          <Button variant="outline" size="sm" onClick={onSync} disabled={syncing}>
+            {syncing ? <Loader2 className="size-3.5 animate-spin" /> : <RotateCw className="size-3.5" />}
+            {syncing ? "Syncing..." : "Re-index"}
+          </Button>
+        )}
+        <Button variant="outline" size="sm" onClick={onChange} disabled={syncing}>
+          <RefreshCw className="size-3.5" /> Change source
+        </Button>
+      </div>
     </div>
   );
 }

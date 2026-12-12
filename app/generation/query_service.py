@@ -18,7 +18,11 @@ class QueryService:
         self.prompt_builder = prompt_builder
         self.llm_service = llm_service
 
-    def answer(self, query: str):
+    def answer(
+        self,
+        query: str,
+        history: list[dict[str, str]] | None = None,
+    ):
         request_id = uuid4().hex[:8]
         t0 = time.perf_counter()
 
@@ -52,6 +56,7 @@ class QueryService:
         prompts = self.prompt_builder.build(
             query=query,
             context=retrieval_result["context"],
+            history=history,
         )
 
         t_gen = time.perf_counter()

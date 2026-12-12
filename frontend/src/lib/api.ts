@@ -30,9 +30,24 @@ export interface QueryResponse {
   answer: string;
   sufficient: boolean;
   results: QueryResult[];
+  timings_ms?: {
+    retrieve: number;
+    generate: number;
+    total: number;
+  };
 }
 
-export type ApiErrorKind = "invalid_url" | "index_failed" | "unavailable" | "unknown";
+export interface HistoryTurn {
+  question: string;
+  answer: string;
+}
+
+export type ApiErrorKind =
+  | "invalid_url"
+  | "index_failed"
+  | "unavailable"
+  | "llm_unavailable"
+  | "unknown";
 
 export class ApiError extends Error {
   constructor(public kind: ApiErrorKind, public detail?: string) {
@@ -62,14 +77,27 @@ async function post<T>(path: string, body: unknown, failKind: ApiErrorKind): Pro
     if (res.status === 422 || /invalid.*url|url.*invalid/i.test(detail ?? "")) {
       throw new ApiError("invalid_url", detail);
     }
-    if (res.status >= 502 && res.status <= 504) throw new ApiError("unavailable", detail);
+    if (res.status >= 502 && res.status <= 504) {
+      throw new ApiError(res.status === 503 && detail ? "llm_unavailable" : "unavailable", detail);
+    }
     throw new ApiError(failKind, detail);
   }
   return (await res.json()) as T;
 }
 
+export interface UploadedFilePayload {
+  path: string;
+  content: string;
+}
+
 export const indexRepository = (repo_url: string) =>
   post<IndexResponse>("/repositories/index", { repo_url }, "index_failed");
 
-export const queryRepository = (repository_id: string, question: string) =>
-  post<QueryResponse>("/query", { repository_id, question }, "unknown");
+export const uploadRepository = (project_name: string, files: UploadedFilePayload[]) =>
+  post<IndexResponse>("/repositories/upload", { project_name, files }, "index_failed");
+
+export const queryRepository = (
+  repository_id: string,
+  question: string,
+  history: HistoryTurn[] = [],
+) => post<QueryResponse>("/query", { repository_id, question, history }, "unknown");

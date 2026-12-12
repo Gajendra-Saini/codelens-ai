@@ -1,5 +1,9 @@
 # Builds and caches the retrieval pipeline for indexed repositories.
 
+from collections import OrderedDict
+import logging
+import threading
+
 from app.core.config import settings
 from app.repositories.loader import RepositoryLoader
 from app.repositories.chunker_router import ChunkerRouter
@@ -25,6 +29,7 @@ class RetrievalService:
         reranker=None,
         collection_name: str = "codelens_chunks",
         mode: str = "hybrid+gate",
+        max_cache_size: int | None = None,
     ):
 
         self.repository_loader = (
@@ -57,10 +62,14 @@ class RetrievalService:
 
         self.mode = mode
 
-        # Cache one retrieval pipeline per repository.
-        #
-        # repository_id -> RetrievalPipeline
-        self._pipeline_cache = {}
+        # Bounded thread-safe LRU cache: repository_id -> RetrievalPipeline
+        self._max_cache_size = (
+            max_cache_size
+            if max_cache_size is not None
+            else settings.max_pipeline_cache_size
+        )
+        self._cache_lock = threading.Lock()
+        self._pipeline_cache: OrderedDict[str, RetrievalPipeline] = OrderedDict()
 
     def _load_chunks(self, repository):
 
@@ -98,15 +107,12 @@ class RetrievalService:
             repository.id
         )
 
-        # Reuse an existing pipeline.
-        cached_pipeline = (
-            self._pipeline_cache.get(
-                repository_id
-            )
-        )
-
-        if cached_pipeline is not None:
-            return cached_pipeline
+        # Reuse an existing pipeline (thread-safe LRU).
+        with self._cache_lock:
+            cached_pipeline = self._pipeline_cache.get(repository_id)
+            if cached_pipeline is not None:
+                self._pipeline_cache.move_to_end(repository_id)
+                return cached_pipeline
 
         # Build retrieval state only once.
         chunks = self._load_chunks(
@@ -137,10 +143,17 @@ class RetrievalService:
             mode=self.mode,
         )
 
-        # Store the completed pipeline.
-        self._pipeline_cache[
-            repository_id
-        ] = pipeline
+        # Store the completed pipeline with LRU eviction.
+        if self._max_cache_size > 0:
+            with self._cache_lock:
+                self._pipeline_cache[repository_id] = pipeline
+                self._pipeline_cache.move_to_end(repository_id)
+                while len(self._pipeline_cache) > self._max_cache_size:
+                    evicted_id, _ = self._pipeline_cache.popitem(last=False)
+                    logging.getLogger(__name__).debug(
+                        "Evicted cached retrieval pipeline for repository %s",
+                        evicted_id,
+                    )
 
         return pipeline
 
@@ -153,69 +166,5 @@ class RetrievalService:
         pipeline so it will be rebuilt on the
         next query.
         """
-
-        self._pipeline_cache.pop(
-            str(repository_id),
-            None,
-        )
-def build_pipeline(
-    self,
-    repository,
-):
-
-    repository_id = str(
-        repository.id
-    )
-
-    cached_pipeline = (
-        self._pipeline_cache.get(
-            repository_id
-        )
-    )
-
-    if cached_pipeline is not None:
-
-        print(
-            f"Reusing cached retrieval pipeline for "
-            f"repository {repository_id}"
-        )
-
-        return cached_pipeline
-
-    print(
-        f"Building retrieval pipeline for "
-        f"repository {repository_id}"
-    )
-
-    chunks = self._load_chunks(
-        repository
-    )
-
-    retriever = (
-        self.retriever
-        or Retriever(
-            embedding_service=self.embedding_service,
-            vector_store=self.vector_store,
-            chunks=chunks,
-            reranker=self.reranker,
-            repository_id=repository_id,
-        )
-    )
-
-    relevance_gate = RelevanceGate(
-        threshold=settings.relevance_threshold
-    )
-
-    context_builder = ContextBuilder()
-
-    pipeline = RetrievalPipeline(
-        retriever=retriever,
-        relevance_gate=relevance_gate,
-        context_builder=context_builder,
-    )
-
-    self._pipeline_cache[
-        repository_id
-    ] = pipeline
-
-    return pipeline
+        with self._cache_lock:
+            self._pipeline_cache.pop(str(repository_id), None)

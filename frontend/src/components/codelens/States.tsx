@@ -114,6 +114,10 @@ const ERRORS: Record<ApiErrorKind, { title: string; body: string }> = {
     title: "CodeLens backend is unavailable",
     body: "The API could not be reached. Confirm the FastAPI server is running and accessible.",
   },
+  llm_unavailable: {
+    title: "AI model is temporarily busy",
+    body: "The backend is running, but Gemini timed out or is overloaded. Please try again in a moment.",
+  },
   unknown: { title: "Something went wrong", body: "An unexpected error occurred. Please try again." },
 };
 

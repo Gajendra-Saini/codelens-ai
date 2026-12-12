@@ -10,10 +10,12 @@ from app.api.dependencies import (
     get_repository_indexing_service,
     get_retrieval_service,
 )
+from app.api.rate_limit import enforce_rate_limit
 
 from app.api.schemas import (
     QueryRequest,
     RepositoryIndexRequest,
+    RepositoryUploadRequest,
 )
 
 from app.core.exceptions import (
@@ -36,7 +38,7 @@ from app.indexing.repository_indexer_service import (
 router = APIRouter()
 
 
-@router.post("/repositories/index")
+@router.post("/repositories/index", dependencies=[Depends(enforce_rate_limit)])
 def index_repository(
     request: RepositoryIndexRequest,
     service: RepositoryIndexingService = Depends(
@@ -76,7 +78,31 @@ def index_repository(
         ) from exc
 
 
-@router.post("/query")
+@router.post("/repositories/upload", dependencies=[Depends(enforce_rate_limit)])
+def upload_repository(
+    request: RepositoryUploadRequest,
+    service: RepositoryIndexingService = Depends(
+        get_repository_indexing_service
+    ),
+    retrieval_service=Depends(
+        get_retrieval_service
+    ),
+):
+    try:
+        result = service.index_uploaded_files(
+            project_name=request.project_name,
+            files=[(f.path, f.content) for f in request.files],
+        )
+        retrieval_service.invalidate_repository(result["repository_id"])
+        return result
+    except InvalidRepositoryUrlError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+
+@router.post("/query", dependencies=[Depends(enforce_rate_limit)])
 def query_repository(
     request: QueryRequest,
     query_service: QueryService = Depends(
@@ -84,8 +110,13 @@ def query_repository(
     ),
 ):
     try:
+        history = [
+            {"question": turn.question, "answer": turn.answer}
+            for turn in request.history[-3:]
+        ]
         return query_service.answer(
-            request.question
+            request.question,
+            history=history or None,
         )
 
     except RepositoryNotFoundError as exc:

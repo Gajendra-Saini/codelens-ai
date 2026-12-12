@@ -4,6 +4,7 @@ class PromptBuilder:
         self,
         query: str,
         context: str,
+        history: list[dict[str, str]] | None = None,
     ):
 
         system_prompt = """
@@ -27,11 +28,20 @@ Rules:
    when explaining your answer.
 """
 
+        history_block = ""
+        if history:
+            recent = history[-3:]
+            turns = "\n".join(
+                f"User: {turn['question']}\nAssistant: {turn['answer'][:600]}"
+                for turn in recent
+            )
+            history_block = f"\n<conversation_history>\n{turns}\n</conversation_history>\n"
+
         user_prompt = f"""
 <repository_context>
 {context}
 </repository_context>
-
+{history_block}
 <developer_question>
 {query}
 </developer_question>
