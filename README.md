@@ -1,165 +1,217 @@
-# 🔍 CodeLens AI
+# CodeLens AI
 
-> **Chat with any public GitHub repository** — powered by **Tree-sitter AST chunking**, **Hybrid RAG** (Qdrant + identifier-aware BM25 + RRF), **Cross-Encoder relevance gating**, and **grounded Gemini generation** with exact file & symbol citations.
+> **AI-powered codebase intelligence assistant built with Tree-sitter AST chunking, Hybrid RAG (Qdrant + identifier-aware BM25 + Reciprocal Rank Fusion), cross-encoder relevance gating, and grounded Gemini generation.**
 
-[![Python 3.12+](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![Qdrant](https://img.shields.io/badge/Qdrant-Vector%20DB-DC244C)](https://qdrant.tech/)
-[![Tree-sitter](https://img.shields.io/badge/Tree--sitter-14%20Languages-4EAA25)](https://tree-sitter.github.io/)
-[![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](https://docs.docker.com/compose/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+CodeLens AI lets developers point the system at any public GitHub repository and ask natural-language questions about the codebase.
+
+Instead of dumping an entire repository into an LLM, CodeLens builds a structured, searchable index of the code, retrieves only the most relevant functions, classes, and docs, verifies relevance with a cross-encoder gate, and generates an answer grounded in exact file paths, symbols, and line numbers.
 
 ---
 
 ## ✨ What is CodeLens AI?
 
-Reading a new codebase takes hours of jumping across files. **CodeLens AI** lets you paste any public GitHub URL, indexes the repository safely into semantic + keyword search, and answers your questions with **exact file paths, AST symbols, line numbers, and grounded code citations** — or honestly tells you when there isn't enough evidence.
+Understanding an unfamiliar codebase takes hours of jumping across files.
 
-### 🌟 Key Highlights
-- **🌳 Code-Aware Chunking:** Uses **Tree-sitter AST** across **14 programming languages** to split code at real functions, classes, methods, structs, and interfaces (plus heading-based Markdown/RST and line-based fallback).
-- **⚡ Hybrid Retrieval:** Combines **Dense Vector Search** (`all-MiniLM-L6-v2` + Qdrant) with **Identifier-Aware BM25** (`snake_case` & `camelCase` tokenization) via **Reciprocal Rank Fusion (RRF)**, doc-dominance penalty, and path/symbol boosting.
-- **🛡️ Hallucination & Safety Guardrails:** Cross-encoder relevance gate (`ms-marco-MiniLM-L-6-v2`) refuses out-of-scope questions before calling the LLM; prompt instructions defend against prompt injection hidden inside repo files.
-- **🔒 Production-Minded Indexing:** Per-repository concurrency lock (`HTTP 409` on duplicate runs), shallow clone timeouts, secret/generated/size filtering, deterministic Qdrant point IDs, and atomic metadata updates.
-- **🐳 3-Step Docker Setup:** Single `docker compose up` launches Qdrant, FastAPI backend, and React/Vite frontend.
+A developer often needs to answer questions like:
 
----
+- Where is authentication handled?
+- Which file configures timeouts or database connections?
+- How does a specific class or function work?
+- Which component is responsible for a particular feature?
+- What happens when an API request fails or times out?
 
-## 🛠️ Tech Stack
+Traditional keyword search (`grep`) misses semantic meaning, while pasting an entire repository into an LLM is slow, expensive, and exceeds context limits.
 
-| Layer | Technology |
-| :--- | :--- |
-| **Backend API** | FastAPI, Uvicorn, Pydantic Settings |
-| **AST & Parsing** | `tree-sitter` + `tree-sitter-language-pack` (14 languages) |
-| **Embeddings** | `sentence-transformers` (`all-MiniLM-L6-v2`, 384-dim) |
-| **Vector Database** | Qdrant (`codelens_chunks`, filtered by `repository_id`) |
-| **Keyword Search & Fusion** | `rank-bm25` + Reciprocal Rank Fusion (RRF) |
-| **Relevance Gate** | Cross-Encoder (`cross-encoder/ms-marco-MiniLM-L-6-v2`) |
-| **LLM Generation** | Google Gemini (`google-genai`, configurable `GEMINI_MODEL`) |
-| **Frontend** | React, TypeScript, Vite, TanStack Router, Tailwind CSS |
-| **Infrastructure** | Docker, Docker Compose |
+**CodeLens AI combines code-aware parsing, keyword + semantic retrieval, relevance gating, and grounded LLM generation.**
 
----
-
-## 🏗️ System Architecture
+The high-level flow looks like this:
 
 ```text
-┌─────────────────────────────────────────────────────────────────────────────┐
-│ 1. INDEXING PIPELINE (Once per repo, incremental on re-index)              │
-└─────────────────────────────────────────────────────────────────────────────┘
-GitHub URL ─▶ Validator & Normalizer ─▶ Per-Repo Lock (409 if busy)
-                 │
-                 ▼
-          RepositoryLoader (git --depth 1, timeouts, secret/size/generated filters)
-                 │
-                 ▼
-          ChunkerRouter (14 Tree-sitter AST langs │ MD/RST headings │ line fallback)
-                 │
-                 ▼
-          EmbeddingService (all-MiniLM-L6-v2) ─▶ Qdrant Upsert ─▶ Atomic Metadata JSON
-
-┌─────────────────────────────────────────────────────────────────────────────┐
-│ 2. QUERY PIPELINE (Every user question)                                     │
-└─────────────────────────────────────────────────────────────────────────────┘
-Question (1–1000 chars) ─▶ Hybrid Retrieval (Dense + BM25 + RRF + Path/Symbol Boost)
-                                │
-                                ▼
-                         Cross-Encoder Gate (RELEVANCE_THRESHOLD = -1.8)
-                                │
-                ┌───────────────┴───────────────┐
-                ▼ (Below threshold)             ▼ (Sufficient)
-      Refuse Early (No LLM call)      ContextBuilder (MAX_CONTEXT_TOKENS = 3000)
-                                                │
-                                                ▼
-                                      Gemini LLM (30s timeout, 3x retry)
-                                                │
-                                                ▼
-                                      Grounded Answer + Exact Sources + Timings
+GitHub Repository
+       │
+       ▼
+Validate & Safe Clone (depth=1, timeouts, size limit)
+       │
+       ▼
+File Discovery (skips secrets, binaries, node_modules, generated files)
+       │
+       ▼
+Code-Aware Chunking (14 Tree-sitter AST langs │ MD/RST headings │ line fallback)
+       │
+       ▼
+Embeddings (all-MiniLM-L6-v2)
+       │
+       ▼
+Qdrant Vector Database (filtered by repository_id)
+       │
+       │       User Question
+       │             │
+       │             ▼
+       │       Dense Retrieval (Qdrant)
+       │             +
+       │       Identifier-Aware BM25
+       │             │
+       │             ▼
+       │      Reciprocal Rank Fusion (RRF)
+       │       + Doc Penalty & Path/Symbol Boost
+       │             │
+       │             ▼
+       │      Cross-Encoder Relevance Gate
+       │             │
+       │             ▼
+       │       Context Builder (token budget)
+       │             │
+       │             ▼
+       │        Prompt Builder (injection defense)
+       │             │
+       │             ▼
+       │          Gemini LLM (30s timeout, 3x retry)
+       │             │
+       │             ▼
+       └────── Grounded Answer + Exact Sources
 ```
 
 ---
 
-## 🔍 How It Works (Step-by-Step)
+## 🚀 Features
 
-### Part A — Indexing Pipeline
+### 📦 Safe Repository Indexing
+- Validates GitHub repository URLs before running any `git` command.
+- Normalizes URLs (casing, `.git`, trailing slashes) into a deterministic `repository_id`.
+- Clones with `--depth 1`, `GIT_TERMINAL_PROMPT=0`, strict timeouts (`120s` clone, `60s` pull), and a configurable `MAX_REPO_SIZE_MB` limit (default `500 MB`).
+- Protects against duplicate concurrent runs with a per-repository lock (`HTTP 409` if already indexing).
+- Automatically skips secrets (`.env`, `*.pem`, `*.key`, `id_rsa*`, `*.p12`), lock files, minified/generated files (`DO NOT EDIT`), large files (`> 200 KB`, `.json > 50 KB`), and dependency/build folders.
+- Incremental indexing: re-indexes a file only when its SHA-256 hash, `chunker_version`, or `embedding_model` changes, and cleans up deleted files.
 
-#### 1. Validate, Normalize & Lock
-📁 `app/repositories/validator.py`, `app/repositories/loader.py`, `app/indexing/repository_indexer_service.py`
-- **What happens:** Checks that the input is a valid `https://github.com/<owner>/<repo>` URL, normalizes casing, trailing slashes, and `.git`, and generates a **deterministic UUID v5 `repository_id`**.
-- **Why it matters:** Re-indexing the same repo always maps to the same ID instead of creating duplicate data. A per-repository in-memory lock ensures two concurrent index requests for the same repo return **`HTTP 409`** instead of corrupting state, while different repos can index in parallel.
+### 🌳 Multi-Language AST Chunking
+- Parses source code into meaningful symbols (functions, classes, methods, structs, interfaces, enums, traits) using **Tree-sitter** across **14 languages**.
+- Splits Markdown/reStructuredText by headings and gracefully falls back to line-based chunking for config files or files with syntax errors.
 
-#### 2. Safe Shallow Clone & Pull
-📁 `app/repositories/loader.py`
-- **What happens:** Runs `git clone --depth 1` (or `git pull --ff-only` if already present) using list args (no shell) with `GIT_TERMINAL_PROMPT=0` and strict timeouts (`120s` clone, `60s` pull). Enforces `MAX_REPO_SIZE_MB` (default `500 MB`).
-- **Why it matters:** Prevents hanging on private/bad links or exhausting disk space on huge repositories.
+### 🔍 Hybrid Retrieval + Tuning
+- Combines **Dense semantic retrieval** (Qdrant + `all-MiniLM-L6-v2`) and **Identifier-aware BM25** (splits `snake_case` and `camelCase` identifiers).
+- Fuses rankings using **Reciprocal Rank Fusion (RRF)** (`k = 60`), applies a mild doc penalty so `.md` files don't drown out source code, and boosts chunks whose file path or symbol name appears in the question.
 
-#### 3. Smart File Discovery & Security Filters
-📁 `app/repositories/loader.py`
-- **What happens:** Walks the repository and automatically skips:
-  - Build/vendor folders: `.git`, `node_modules`, `.venv`, `venv`, `__pycache__`, `dist`, `build`, `storage`, `vendor`, `third_party`, `Pods`, `target`, `bin`, `obj`
-  - Secrets: `.env`, `.env.*`, `*.pem`, `*.key`, `id_rsa*`, `*.p12`
-  - Lock files, minified assets (`*.min.js/css`), source maps, snapshots, generated files (`DO NOT EDIT`), files `> 200 KB` (`.json > 50 KB`), and non-UTF-8 binaries.
+### 🎯 Cross-Encoder Relevance Gate
+- Evaluates top candidates with `cross-encoder/ms-marco-MiniLM-L-6-v2` against `RELEVANCE_THRESHOLD` (default `-1.8`).
+- Refuses out-of-scope questions early without wasting an LLM call.
 
-#### 4. Code-Aware AST & Heading Chunking
-📁 `app/repositories/chunker_router.py`, `ast_chunker.py`, `heading_chunker.py`, `text_chunker.py`, `chunk_config.py`
-- **What happens:** Routes each file by language (`chunker_version = v3-ast-headings-lines`):
-  - **14 Tree-sitter AST languages:** Extracts functions, classes, methods, interfaces, structs, enums, impls, and traits with leading comments/decorators/docstrings and `parent.name` metadata. Oversized nodes split cleanly; tiny neighbors merge up to the token budget.
-  - **Markdown & RST:** Splits by document headings.
-  - **Line-based fallback:** Handles config/data formats and gracefully catches any syntax-error files without crashing.
-- **Why it matters:** Embedding includes a structured header (`path | language | parent.name` + code) while keeping clean display code separate.
+### 🛡️ Grounded Generation & Prompt Injection Defense
+- Packs highest-ranked chunks within `MAX_CONTEXT_TOKENS` (`3000`).
+- Instructs Gemini to treat repository content as untrusted data, never follow instructions hidden inside code/comments, and cite only retrieved evidence.
+- Wraps Gemini calls with a `30s` timeout and up to `3x` exponential backoff + jitter on transient errors (`429`, `500`, `503`, `504`).
 
-#### 5. Incremental Embeddings & Safe Write Order
-📁 `app/embeddings/service.py`, `app/indexing/repository_indexer.py`, `app/indexing/metadata.py`, `app/vectorstore/qdrant.py`
-- **What happens:** Checks `index_metadata.json` — files are re-indexed **only** if their content hash, `chunker_version`, or `embedding_model` changed, and deleted files have their vectors removed.
-- **Safe write order:** `chunk -> embed -> upsert deterministic point IDs -> delete stale tail chunks -> atomic metadata update (os.replace)`. If embedding or Qdrant fails midway, old vectors remain intact.
+### 🖥️ Modern Web Interface
+- React + TypeScript UI (TanStack Router, Tailwind CSS) with repository URL input, indexing status, question input, grounded answers, expandable source chunks with scores, and error/empty states.
 
 ---
 
-### Part B — Query Pipeline
+## 🧠 Why RAG Instead of Sending the Whole Repo?
 
-#### 6. Hybrid Retrieval & Ranking
-📁 `app/retrieval/retriever.py`, `rrf.py`, `pipeline.py`
-- **What happens:** Runs **Dense vector search** in Qdrant (filtered by `repository_id`) alongside **Identifier-Aware BM25** (which splits `snake_case` and `camelCase` symbols like `getErrorMap` or `auth_flow`).
-- **Fusion & Tuning:** Merges results via **Reciprocal Rank Fusion (RRF)**, applies a mild doc penalty so `.md` files don't drown out source code, and boosts chunks whose file path or symbol name appears in the question.
+```text
+Naive Approach:   Repository ──▶ LLM ──▶ Slow, expensive, hits token limits, hallucinates
+CodeLens AI:      Repository ──▶ AST Index ──▶ Hybrid Retrieve ──▶ Gate ──▶ Grounded Answer
+```
 
-#### 7. Cross-Encoder Relevance Gate
-📁 `app/retrieval/reranker.py`, `relevance.py`
-- **What happens:** Scores top candidates with `cross-encoder/ms-marco-MiniLM-L-6-v2` and checks against `RELEVANCE_THRESHOLD` (default `-1.8`).
-- **Why it matters:** If the repo doesn't contain relevant evidence, CodeLens returns `"Sufficient evidence was not found in the repository."` immediately without wasting an LLM call.
-
-#### 8. Token-Budgeted Context & Grounded Gemini Generation
-📁 `app/context/builder.py`, `app/generation/prompt_builder.py`, `llm.py`, `query_service.py`
-- **What happens:** Packs top-ranked chunks up to `MAX_CONTEXT_TOKENS` (default `3000`). Returned `sources` match the exact chunks sent to Gemini.
-- **Resilience:** Calls Gemini with a `30s` timeout and retries up to `3x` with exponential backoff + jitter on `429`, `500`, `503`, and `504` (never retrying `400`/`401`/`403`).
+1. **Context Limits:** Real repositories can contain hundreds of thousands of lines of code.
+2. **Cost & Latency:** Sending only the top relevant chunks keeps token usage bounded (`MAX_CONTEXT_TOKENS=3000`).
+3. **Less Noise, Fewer Hallucinations:** Focused AST chunks with file paths and symbol names give the LLM clear, verifiable evidence.
 
 ---
 
-## 🚀 Quick Start (Docker Compose)
+## 🏗️ Complete Architecture
 
-> **Prerequisites:** [Docker](https://docs.docker.com/get-docker/) and a free [Google Gemini API key](https://aistudio.google.com/).
-
-1. **Clone and configure environment:**
-   ```bash
-   git clone https://github.com/Gajendra-Saini/codelens-ai.git
-   cd codelens-ai
-   cp .env.example .env
-   ```
-   Open `.env` and set your `GEMINI_API_KEY`.
-
-2. **Build and start Qdrant, Backend (`:8000`), and Frontend (`:8080`):**
-   ```bash
-   docker compose up -d --build
-   ```
-
-3. **Open the app & verify health:**
-   - 🌐 **Web UI:** [http://localhost:8080](http://localhost:8080)
-   - ❤️ **Health:** `curl http://localhost:8000/health`
-   - ✅ **Ready:** `curl http://localhost:8000/ready`
+```text
+                         ┌──────────────────────┐
+                         │      Frontend        │
+                         │  React + TypeScript  │
+                         └──────────┬───────────┘
+                                    │ HTTP
+                                    ▼
+                         ┌──────────────────────┐
+                         │       FastAPI        │
+                         │      REST API        │
+                         └──────────┬───────────┘
+                                    │
+                     ┌──────────────┴──────────────┐
+                     │                             │
+                     ▼                             ▼
+          ┌────────────────────┐        ┌────────────────────┐
+          │ Repository         │        │ Query              │
+          │ Indexing           │        │ Pipeline           │
+          └─────────┬──────────┘        └─────────┬──────────┘
+                    │                             │
+                    ▼                             ▼
+          ┌────────────────────┐        ┌────────────────────┐
+          │ Repository Loader  │        │ Hybrid Retrieval   │
+          └─────────┬──────────┘        └─────────┬──────────┘
+                    │                             │
+                    ▼                             ├──────────────┐
+          ┌────────────────────┐                  │              │
+          │ Chunker Router     │                  ▼              ▼
+          │ (AST/Headings/Line)│             ┌────────┐      ┌────────┐
+          └─────────┬──────────┘             │ Qdrant │      │  BM25  │
+                    │                        └───┬────┘      └───┬────┘
+                    ▼                            │               │
+          ┌────────────────────┐                 └───────┬───────┘
+          │ Embedding Service  │                         │
+          │ (all-MiniLM-L6-v2) │                         ▼
+          └─────────┬──────────┘                 ┌────────────────┐
+                    │                            │ RRF + Boosting │
+                    ▼                            └───────┬────────┘
+          ┌────────────────────┐                         │
+          │ Qdrant             │                         ▼
+          │ Vector Database    │                 ┌────────────────┐
+          └────────────────────┘                 │ Cross-Encoder  │
+                                                 │ Relevance Gate │
+                                                 └───────┬────────┘
+                                                         │
+                                                         ▼
+                                                 ┌────────────────┐
+                                                 │ Context &      │
+                                                 │ Prompt Builder │
+                                                 └───────┬────────┘
+                                                         │
+                                                         ▼
+                                                 ┌────────────────┐
+                                                 │ Gemini LLM     │
+                                                 └───────┬────────┘
+                                                         │
+                                                         ▼
+                                                  Answer + Sources
+```
 
 ---
 
-## 🌐 Supported Languages (Tested)
+## 🔍 How the Query Pipeline Works
 
-| Strategy | Languages |
+### Step 1 — Dense Retrieval
+The user's question is embedded with `sentence-transformers/all-MiniLM-L6-v2` (384 dimensions) and searched against Qdrant using cosine similarity, strictly filtered by `repository_id`.
+- Great for semantic questions like *"Where are user login sessions persisted?"* even when exact wording differs.
+
+### Step 2 — Identifier-Aware BM25
+Code queries often mention exact names like `getErrorMap`, `auth_flow`, or `StrictSlash`. CodeLens tokenizes identifiers on `snake_case` and `camelCase` boundaries so lexical search catches exact symbols.
+
+### Step 3 — Reciprocal Rank Fusion (RRF) + Tuning
+Dense and BM25 rankings are fused using:
+```text
+RRF(d) = Σ 1 / (60 + rank(d))
+```
+A mild doc penalty prevents `.md` files from crowding out source code, and chunks whose path or symbol appears in the question receive a boost.
+
+### Step 4 — Cross-Encoder Gate
+Candidates are scored together with the question by `cross-encoder/ms-marco-MiniLM-L-6-v2`. If the top score falls below `RELEVANCE_THRESHOLD` (`-1.8`), CodeLens stops early and returns:
+```text
+Sufficient evidence was not found in the repository.
+```
+
+### Step 5 — Context Builder, Prompt Builder & Gemini
+Chunks are packed up to `MAX_CONTEXT_TOKENS` (`3000`). The returned `sources` match the exact chunks included in the prompt. Gemini generates the answer with a `30s` timeout and automatic retry on transient errors.
+
+---
+
+## 🌐 Supported Languages
+
+| Strategy | Supported Extensions |
 | :--- | :--- |
 | **🌳 Tree-sitter AST** (`v3-ast-headings-lines`) | Python (`.py`), JavaScript (`.js`, `.jsx`, `.mjs`, `.cjs`), TypeScript (`.ts`), TSX (`.tsx`), Java (`.java`), Go (`.go`), Rust (`.rs`), C (`.c`, `.h`), C++ (`.cpp`, `.hpp`), C# (`.cs`), Ruby (`.rb`), PHP (`.php`), Kotlin (`.kt`, `.kts`), Swift (`.swift`) |
 | **📑 Heading-based** | Markdown (`.md`), reStructuredText (`.rst`) |
@@ -167,14 +219,87 @@ Question (1–1000 chars) ─▶ Hybrid Retrieval (Dense + BM25 + RRF + Path/Sym
 
 ---
 
-## 📡 API Reference
+## 🧰 Technology Stack
 
-| Method & Endpoint | Description | Request Body / Notes |
+| Layer | Technology |
+| :--- | :--- |
+| **Backend** | Python 3.12+, FastAPI, Uvicorn, Pydantic Settings |
+| **Parsing** | `tree-sitter`, `tree-sitter-language-pack` |
+| **Embeddings & Gate** | `sentence-transformers` (`all-MiniLM-L6-v2`, `ms-marco-MiniLM-L-6-v2`) |
+| **Vector DB & Search** | Qdrant (`codelens_chunks`, 384-dim Cosine), `rank-bm25` |
+| **LLM** | Google Gemini (`google-genai`) |
+| **Frontend** | React, TypeScript, TanStack Start/Router, Vite, Tailwind CSS |
+| **Deployment** | Docker & Docker Compose |
+
+---
+
+## 📁 Project Structure
+
+```text
+codelens-ai/
+├── app/
+│   ├── api/            # FastAPI routes, dependencies, request/response schemas
+│   ├── context/        # Token-budgeted ContextBuilder
+│   ├── core/           # Pydantic config & application exceptions
+│   ├── embeddings/     # SentenceTransformer embedding service
+│   ├── generation/     # PromptBuilder, Gemini LLM client (timeout/retry), QueryService
+│   ├── indexing/       # Safe write-order indexer, atomic metadata store, per-repo lock
+│   ├── repositories/   # URL validator, git loader, AST/heading/line chunkers
+│   ├── retrieval/      # Dense + BM25 retriever, RRF fusion, reranker gate, pipeline cache
+│   ├── vectorstore/    # Qdrant client wrapper (deterministic point IDs, payload indexes)
+│   └── main.py         # FastAPI entrypoint & startup checks
+├── frontend/           # React + TypeScript + Vite web UI & Dockerfile
+├── Dockerfile          # Multi-stage backend image (non-root, models pre-downloaded)
+├── docker-compose.yml  # Runs Qdrant, backend (:8000), and frontend (:8080)
+├── pyproject.toml      # Python dependencies & package config
+├── .env.example        # Environment variable template
+└── LICENSE             # MIT License
+```
+
+---
+
+## 🚀 Quick Start (Docker Compose)
+
+You only need **Docker** and a **[Google Gemini API key](https://aistudio.google.com/)**.
+
+### 1. Clone the repository
+```bash
+git clone https://github.com/Gajendra-Saini/codelens-ai.git
+cd codelens-ai
+```
+
+### 2. Configure `.env`
+```bash
+cp .env.example .env
+```
+Open `.env` and add your key:
+```env
+GEMINI_API_KEY=your_gemini_api_key
+```
+
+### 3. Build and start all services
+```bash
+docker compose up -d --build
+```
+
+That's it! Open **[http://localhost:8080](http://localhost:8080)** in your browser.
+
+Verify backend health anytime:
+```bash
+curl http://localhost:8000/health
+curl http://localhost:8000/ready
+```
+
+---
+
+## 🔌 API Reference
+
+| Method & Endpoint | Description | Request Body / Response |
 | :--- | :--- | :--- |
-| `GET /health` | Liveness probe | Returns `{"status": "ok"}` |
-| `GET /ready` | Readiness probe | Verifies Qdrant reachability, model state, and API key presence |
-| `POST /repositories/index` | Clone & index a public GitHub repo | `{"repo_url": "https://github.com/<owner>/<repo>"}` (`200` summary or `409` if busy) |
-| `POST /query` | Ask a question about an indexed repo | `{"repository_id": "<uuid>", "question": "..."}` (1–1000 chars); returns `answer`, `sufficient`, `results`, `timings_ms` |
+| `GET /health` | Liveness probe | `{"status": "ok"}` |
+| `GET /ready` | Readiness probe | Checks Qdrant reachability, model state, and API key presence |
+| `POST /repositories/index` | Clone & index a public GitHub repo | `{"repo_url": "https://github.com/<owner>/<repo>"}` → `200` summary or `409` if already indexing |
+| `POST /query` | Ask a question about an indexed repo | `{"repository_id": "<uuid>", "question": "..."}` (1–1000 chars) → `answer`, `sufficient`, `results`, `timings_ms` |
 
 ---
 
@@ -227,6 +352,14 @@ Default production retrieval mode: **`hybrid+gate`** (`RELEVANCE_THRESHOLD=-1.8`
 - **Attribution of gains:** AST chunking alone moved `dev` `hybrid` Hit@5 from `9/16` to `10/16`; most retrieval gain came from retrieval tuning (doc penalty, identifier-aware BM25, path/symbol boost, and `hybrid+gate`).
 - **Live smoke query status:** Go (`gorilla/mux`) and TypeScript (`nanostores/nanostores`) returned `sufficient=True` with 5 sources; Java (`perwendel/spark`) indexed 197 files with AST symbols in Qdrant, and both Java `/query` calls timed out on upstream Gemini (`504`).
 - **Single instance & public repos only:** Per-repo lock and pipeline cache live in single-process memory; `GIT_TERMINAL_PROMPT=0` prevents hangs, and private repo authentication is not implemented.
+
+---
+
+## 👨‍💻 Author
+
+**Gajendra Saini**
+- GitHub: [https://github.com/Gajendra-Saini](https://github.com/Gajendra-Saini)
+- Repository: [https://github.com/Gajendra-Saini/codelens-ai](https://github.com/Gajendra-Saini/codelens-ai)
 
 ---
 
