@@ -23,7 +23,7 @@ class RetrievalPipeline:
             "query": query,
             "limit": limit,
         }
-        if self.mode != "hybrid+rerank":
+        if self.mode != "hybrid+gate":
             retrieve_kwargs["mode"] = self.mode
 
         results = self.retriever.retrieve(**retrieve_kwargs)
