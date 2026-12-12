@@ -8,7 +8,7 @@ LANGUAGE_BY_EXTENSION = {
     ".mjs": "javascript",
     ".cjs": "javascript",
     ".ts": "typescript",
-    ".tsx": "typescript",
+    ".tsx": "tsx",
     ".html": "html",
     ".css": "css",
     ".scss": "scss",

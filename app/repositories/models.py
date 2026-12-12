@@ -31,6 +31,7 @@ class CodeStructure(BaseModel):
 
 class CodeChunk(BaseModel):
     content: str
+    embedding_text: str | None = None
     path: Path
     language: str
     structure_type: str

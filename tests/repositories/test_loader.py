@@ -887,3 +887,34 @@ def test_discover_files_skips_secret_files(tmp_path):
 
     discovered_names = {p.name for p in loader.discover_files(repo)}
     assert discovered_names == {"app.py", "config.yaml"}
+
+
+def test_loader_skips_minified_generated_vendor_and_large_json(tmp_path):
+    loader = RepositoryLoader(storage_dir=tmp_path)
+    repo_path = tmp_path / "repo"
+    repo_path.mkdir()
+
+    (repo_path / "keep.py").write_text("def ok():\n    return 1\n", encoding="utf-8")
+    (repo_path / "app.min.js").write_text("var a=1;", encoding="utf-8")
+    (repo_path / "app.min.css").write_text("body{}", encoding="utf-8")
+    (repo_path / "app.js.map").write_text("{}", encoding="utf-8")
+    (repo_path / "app.test.tsx.snap").write_text("snap", encoding="utf-8")
+    (repo_path / "big.json").write_text('{"x": "' + "a" * (55 * 1024) + '"}', encoding="utf-8")
+    (repo_path / "gen.py").write_text("# DO NOT EDIT - auto-generated\nx = 1\n", encoding="utf-8")
+
+    for d in ("vendor", "third_party", "Pods", "target", "bin", "obj"):
+        sub = repo_path / d
+        sub.mkdir()
+        (sub / "lib.py").write_text("x = 1\n", encoding="utf-8")
+
+    repo = Repository(
+        id=loader._get_repository_id("https://github.com/Gajendra-Saini/testingrag"),
+        path=repo_path,
+    )
+
+    discovered = loader.discover_files(repo)
+    assert {p.name for p in discovered} == {"keep.py", "gen.py"}
+
+    code_files = loader.build_code_files(repo, discovered)
+    assert [str(cf.path) for cf in code_files] == ["keep.py"]
+    assert loader.skipped_counts["generated"] == 1

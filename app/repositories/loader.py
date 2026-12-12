@@ -25,9 +25,16 @@ IGNORED_DIRECTORIES = {
     "build",
     "storage",
     ".pytest_cache",
+    "vendor",
+    "third_party",
+    "Pods",
+    "target",
+    "bin",
+    "obj",
 }
 
 MAX_FILE_SIZE_BYTES = 200 * 1024
+MAX_JSON_SIZE_BYTES = 50 * 1024
 
 LOCK_FILE_NAMES = {
     "package-lock.json",
@@ -71,6 +78,7 @@ class RepositoryLoader:
             "too_large": 0,
             "lock_file": 0,
             "invalid_utf8": 0,
+            "generated": 0,
         }
 
     def _normalize_repo_url(
@@ -293,6 +301,21 @@ class RepositoryLoader:
             or path.suffix.lower() in {".pem", ".key", ".p12"}
         )
 
+    def _is_ignored_artifact(self, path: Path) -> bool:
+
+        name = path.name.lower()
+
+        return (
+            name.endswith(".min.js")
+            or name.endswith(".min.css")
+            or name.endswith(".map")
+            or name.endswith(".snap")
+        )
+
+    def _is_generated_content(self, content: str) -> bool:
+        header = "\n".join(content.splitlines()[:5]).lower()
+        return "generated" in header or "do not edit" in header
+
     def discover_files(
         self,
         repository: Repository,
@@ -322,10 +345,19 @@ class RepositoryLoader:
                 self.skipped_counts["lock_file"] += 1
                 continue
 
-            if path.suffix.lower() not in SUPPORTED_EXTENSIONS:
+            if self._is_ignored_artifact(path):
                 continue
 
-            if path.stat().st_size > MAX_FILE_SIZE_BYTES:
+            suffix = path.suffix.lower()
+            if suffix not in SUPPORTED_EXTENSIONS:
+                continue
+
+            size_limit = (
+                MAX_JSON_SIZE_BYTES
+                if suffix == ".json"
+                else MAX_FILE_SIZE_BYTES
+            )
+            if path.stat().st_size > size_limit:
                 self.skipped_counts["too_large"] += 1
                 continue
 
@@ -371,18 +403,24 @@ class RepositoryLoader:
         file_paths,
     ):
         self.skipped_counts["invalid_utf8"] = 0
+        self.skipped_counts["generated"] = 0
 
         code_files = []
 
         for file_path in file_paths:
             try:
-                code_files.append(
-                    self.build_code_file(
-                        repository,
-                        file_path,
-                    )
+                code_file = self.build_code_file(
+                    repository,
+                    file_path,
                 )
             except UnicodeDecodeError:
                 self.skipped_counts["invalid_utf8"] += 1
+                continue
+
+            if self._is_generated_content(code_file.content):
+                self.skipped_counts["generated"] += 1
+                continue
+
+            code_files.append(code_file)
 
         return code_files
