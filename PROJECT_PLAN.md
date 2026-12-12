@@ -11,9 +11,9 @@
 | P4 | Retrieval tuning using the eval (configs, doc/code balance, identifier-aware BM25, path/symbol boost, calibrated k & gate) — **Done when**: results table shows each change's effect; defaults updated | done |
 | P5 | Product & API (repo list/status/delete, async job 202 + `/jobs/{id}`, commit SHA + GitHub links, frontend UI, bounded LRU cache) — **Done when**: API + frontend tests pass; works E2E in browser | skipped |
 | P6 | Hardening (`/health` & `/ready`, structured logs + timings, startup Qdrant check) — **Done when**: tests for each item; no secrets in logs | done |
-| P7 | Delivery (multi-stage backend Dockerfile, frontend Dockerfile, `.dockerignore`, `docker-compose.yml`) — **Done when**: fresh clone + `GEMINI_API_KEY` runs with `docker compose up` | done |
+| P7 | Delivery (multi-stage backend Dockerfile, frontend Dockerfile, `.dockerignore`, `docker-compose.yml`) — **Done when**: fresh clone + `GEMINI_API_KEY` runs with `docker compose up` | in progress |
 | P8 | Agent layer (optional) — **Done when**: agent tool-use loop tested end-to-end | skipped |
-| P9 | Final regression — **Done when**: full backend `pytest` and frontend `npm test` suites pass | done |
+| P9 | Final regression — **Done when**: full backend `pytest` and frontend `npm test` suites pass | in progress |
 
 ## Phase Rules
 - **Branching & Workflow**: One branch per phase. Plan first; one commit per task, `pytest` green.

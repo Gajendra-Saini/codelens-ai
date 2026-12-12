@@ -219,7 +219,7 @@ class Retriever:
         query: str,
         limit: int = 5,
         candidate_limit: int = 30,
-        mode: str = "hybrid+rerank",
+        mode: str = "hybrid+gate",
     ):
         if mode == "dense":
             dense_results = self.dense_retrieve(
@@ -322,6 +322,56 @@ class Retriever:
             candidates=candidates,
             limit=max(limit, min(len(candidates), 15)),
         )
+
+        if mode == "hybrid+gate":
+            max_rerank = max(
+                (float(item["score"]) for item in reranked_results),
+                default=-10.0,
+            )
+            return [
+                {
+                    "id": chunk_id,
+                    "score": max_rerank,
+                    "rrf_score": adj,
+                    "chunk": chunk,
+                }
+                for chunk_id, adj, chunk in ranked[:limit]
+            ]
+
+        if mode == "hybrid+blend":
+            rrf_rank = {
+                chunk_id: idx
+                for idx, (chunk_id, _, _) in enumerate(ranked, start=1)
+            }
+            rerank_sorted = sorted(
+                reranked_results,
+                key=lambda x: float(x["score"]),
+                reverse=True,
+            )
+            rerank_rank = {
+                item["id"]: idx
+                for idx, item in enumerate(rerank_sorted, start=1)
+            }
+            rerank_scores = {
+                item["id"]: float(item["score"])
+                for item in reranked_results
+            }
+            chunk_map = {chunk_id: chunk for chunk_id, _, chunk in ranked}
+            blended = []
+            for chunk_id in rerank_scores:
+                r1 = rrf_rank.get(chunk_id, 50)
+                r2 = rerank_rank.get(chunk_id, 50)
+                blend = 0.7 * (1.0 / (60 + r1)) + 0.3 * (1.0 / (60 + r2))
+                blended.append(
+                    {
+                        "id": chunk_id,
+                        "score": rerank_scores[chunk_id],
+                        "blend_score": blend,
+                        "chunk": chunk_map[chunk_id],
+                    }
+                )
+            blended.sort(key=lambda x: x["blend_score"], reverse=True)
+            return blended[:limit]
 
         doc_query = self._is_doc_query(query)
         for item in reranked_results:

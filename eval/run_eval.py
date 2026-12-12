@@ -21,7 +21,7 @@ DEFAULT_REPO_URL = "https://github.com/Gajendra-Saini/codelens-ai"
 DEFAULT_COMMIT = "d5953c6635313ccf3e4283e11a3bf8370b3863a8"
 QUESTIONS_PATH = Path(__file__).parent / "questions.jsonl"
 RESULTS_DIR = Path(__file__).parent / "results"
-ALL_CONFIGS = ["dense", "bm25", "hybrid", "hybrid+rerank"]
+ALL_CONFIGS = ["dense", "bm25", "hybrid", "hybrid+rerank", "hybrid+gate", "hybrid+blend"]
 
 
 class SnapshotLoader(RepositoryLoader):
@@ -73,8 +73,8 @@ def render_markdown_table(
         f"- **Chunker Version**: `{chunker_version}`",
         f"- **Embedding Model**: `{embedding_model}`",
         "",
-        "| Config | Hit@1 | Hit@3 | Hit@5 | MRR | Symbol@5 | DocShare@5 | Refusal (Overall) | Refusal (Easy / Hard) |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "| Config | Hit@1 | Hit@3 | Hit@5 | MRR | Symbol@5 | DocShare@5 | Refusal (Overall) | Refusal (Easy / Hard) | Ans. Wrongly Refused |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for cfg, data in results_by_config.items():
         m = data["metrics"]
@@ -82,22 +82,28 @@ def render_markdown_table(
         if ref == "n/a":
             ref_overall = "n/a"
             ref_diff = "n/a"
+            wrong_ref = "n/a"
         else:
             ref_overall = _format_pct(ref["overall"])
             easy = _format_pct(ref["by_difficulty"].get("easy", "n/a"))
             hard = _format_pct(ref["by_difficulty"].get("hard", "n/a"))
             ref_diff = f"{easy} / {hard}"
+            wrong_ref = str(ref.get("answerable_wrongly_refused", 0))
 
         lines.append(
             f"| {cfg} | {_format_pct(m['hit@1'])} | {_format_pct(m['hit@3'])} | "
             f"{_format_pct(m['hit@5'])} | {m['mrr']:.3f} | "
             f"{_format_pct(m['symbol_hit@5'])} | {m['doc_share@5']:.3f} | "
-            f"{ref_overall} | {ref_diff} |"
+            f"{ref_overall} | {ref_diff} | {wrong_ref} |"
         )
 
     lines.append("")
-    lines.append("## Breakdown by Style & Category (`hybrid+rerank` if present)")
-    target_cfg = "hybrid+rerank" if "hybrid+rerank" in results_by_config else next(iter(results_by_config))
+    lines.append("## Breakdown by Style & Category")
+    target_cfg = (
+        "hybrid+gate"
+        if "hybrid+gate" in results_by_config
+        else ("hybrid+rerank" if "hybrid+rerank" in results_by_config else next(iter(results_by_config)))
+    )
     tm = results_by_config[target_cfg]["metrics"]
     lines.append("")
     lines.append("| Style | Hit@5 | MRR |")
@@ -200,7 +206,7 @@ def run_evaluation(
 
         metrics = compute_metrics(
             records=records,
-            has_reranker=(cfg == "hybrid+rerank"),
+            has_reranker=(cfg in {"hybrid+rerank", "hybrid+gate", "hybrid+blend"}),
         )
         results_by_config[cfg] = {
             "metrics": metrics,

@@ -24,7 +24,7 @@ class RetrievalService:
         retriever=None,
         reranker=None,
         collection_name: str = "codelens_chunks",
-        mode: str = "hybrid+rerank",
+        mode: str = "hybrid+gate",
     ):
 
         self.repository_loader = (

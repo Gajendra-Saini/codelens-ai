@@ -128,6 +128,7 @@ def compute_metrics(
         refusal = {
             "overall": total_refusal,
             "answerable_not_refused": _fmt_ratio(ans_not_refused, n_ans),
+            "answerable_wrongly_refused": n_ans - ans_not_refused,
             "unanswerable_refused": _fmt_ratio(unans_refused, len(unanswerable)),
             "by_difficulty": by_difficulty,
         }

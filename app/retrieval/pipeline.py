@@ -5,7 +5,7 @@ class RetrievalPipeline:
         retriever,
         relevance_gate,
         context_builder,
-        mode: str = "hybrid+rerank",
+        mode: str = "hybrid+gate",
     ):
         self.retriever = retriever
         self.relevance_gate = relevance_gate
@@ -28,8 +28,8 @@ class RetrievalPipeline:
 
         results = self.retriever.retrieve(**retrieve_kwargs)
 
-        # 2. Check evidence (reranker modes only)
-        if self.mode == "hybrid+rerank":
+        # 2. Check evidence (reranker-gated modes only)
+        if self.mode in {"hybrid+rerank", "hybrid+gate", "hybrid+blend"}:
             decision = self.relevance_gate.filter(results)
         else:
             decision = {

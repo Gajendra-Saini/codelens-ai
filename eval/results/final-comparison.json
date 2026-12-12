@@ -6090,6 +6090,7 @@
             "total": 16,
             "pct": 93.8
           },
+          "answerable_wrongly_refused": 1,
           "unanswerable_refused": {
             "hits": 3,
             "total": 4,
@@ -6961,6 +6962,2710 @@
               "start_line": 1,
               "end_line": 10,
               "score": -1.0136
+            }
+          ]
+        },
+        {
+          "id": "q20",
+          "split": "dev",
+          "author": "agent",
+          "style": "natural",
+          "category": "off-topic",
+          "answerable": false,
+          "difficulty": "easy",
+          "expected_files": [],
+          "expected_symbol": null,
+          "sufficient": false,
+          "chunks": []
+        }
+      ]
+    },
+    "hybrid+gate": {
+      "metrics": {
+        "total_questions": 20,
+        "answerable_count": 16,
+        "unanswerable_count": 4,
+        "hit@1": {
+          "hits": 9,
+          "total": 16,
+          "pct": 56.2
+        },
+        "hit@3": {
+          "hits": 11,
+          "total": 16,
+          "pct": 68.8
+        },
+        "hit@5": {
+          "hits": 13,
+          "total": 16,
+          "pct": 81.2
+        },
+        "mrr": 0.653,
+        "symbol_hit@5": {
+          "hits": 6,
+          "total": 14,
+          "pct": 42.9
+        },
+        "doc_share@5": 0.062,
+        "refusal_accuracy": {
+          "overall": {
+            "hits": 18,
+            "total": 20,
+            "pct": 90.0
+          },
+          "answerable_not_refused": {
+            "hits": 15,
+            "total": 16,
+            "pct": 93.8
+          },
+          "answerable_wrongly_refused": 1,
+          "unanswerable_refused": {
+            "hits": 3,
+            "total": 4,
+            "pct": 75.0
+          },
+          "by_difficulty": {
+            "easy": {
+              "hits": 3,
+              "total": 3,
+              "pct": 100.0
+            },
+            "hard": {
+              "hits": 0,
+              "total": 1,
+              "pct": 0.0
+            }
+          }
+        },
+        "by_category": {
+          "api": {
+            "hit@5": {
+              "hits": 1,
+              "total": 2,
+              "pct": 50.0
+            },
+            "mrr": 0.5
+          },
+          "config": {
+            "hit@5": {
+              "hits": 1,
+              "total": 1,
+              "pct": 100.0
+            },
+            "mrr": 1.0
+          },
+          "frontend": {
+            "hit@5": {
+              "hits": 1,
+              "total": 1,
+              "pct": 100.0
+            },
+            "mrr": 1.0
+          },
+          "indexing": {
+            "hit@5": {
+              "hits": 7,
+              "total": 8,
+              "pct": 87.5
+            },
+            "mrr": 0.65
+          },
+          "retrieval": {
+            "hit@5": {
+              "hits": 2,
+              "total": 3,
+              "pct": 66.7
+            },
+            "mrr": 0.417
+          },
+          "tests": {
+            "hit@5": {
+              "hits": 1,
+              "total": 1,
+              "pct": 100.0
+            },
+            "mrr": 1.0
+          }
+        },
+        "by_style": {
+          "identifier": {
+            "hit@5": {
+              "hits": 4,
+              "total": 4,
+              "pct": 100.0
+            },
+            "mrr": 1.0
+          },
+          "natural": {
+            "hit@5": {
+              "hits": 9,
+              "total": 12,
+              "pct": 75.0
+            },
+            "mrr": 0.537
+          }
+        }
+      },
+      "questions": [
+        {
+          "id": "q01",
+          "split": "dev",
+          "author": "suggested",
+          "style": "natural",
+          "category": "indexing",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/repositories/loader.py"
+          ],
+          "expected_symbol": "_git_env",
+          "sufficient": false,
+          "chunks": []
+        },
+        {
+          "id": "q02",
+          "split": "dev",
+          "author": "suggested",
+          "style": "natural",
+          "category": "indexing",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/repositories/loader.py"
+          ],
+          "expected_symbol": "_get_repository_id",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "app/repositories/models.py",
+              "symbol": "Repository",
+              "structure_type": "class",
+              "start_line": 11,
+              "end_line": 13,
+              "score": 0.4259
+            },
+            {
+              "path": "app/repositories/loader.py",
+              "symbol": "RepositoryLoader._get_repository_id",
+              "structure_type": "method",
+              "start_line": 99,
+              "end_line": 115,
+              "score": 0.4259
+            },
+            {
+              "path": "frontend/src/routes/about.tsx",
+              "symbol": "about.tsx",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 18,
+              "score": 0.4259
+            },
+            {
+              "path": "tests/retrieval/test_reranker.py",
+              "symbol": "test_reranker_sends_query_document_pairs",
+              "structure_type": "function",
+              "start_line": 106,
+              "end_line": 145,
+              "score": 0.4259
+            },
+            {
+              "path": "app/indexing/repository_indexer_service.py",
+              "symbol": "RepositoryIndexingService._resolve_lock_key",
+              "structure_type": "method",
+              "start_line": 74,
+              "end_line": 85,
+              "score": 0.4259
+            },
+            {
+              "path": "tests/retrieval/test_retriever.py",
+              "symbol": "test_full_retrieval_pipeline_uses_canonical_ids",
+              "structure_type": "function",
+              "start_line": 180,
+              "end_line": 218,
+              "score": 0.4259
+            },
+            {
+              "path": "app/api/schemas.py",
+              "symbol": "QueryRequest",
+              "structure_type": "class",
+              "start_line": 10,
+              "end_line": 12,
+              "score": 0.4259
+            },
+            {
+              "path": "app/retrieval/retriever.py",
+              "symbol": "Retriever.__init__",
+              "structure_type": "method",
+              "start_line": 15,
+              "end_line": 50,
+              "score": 0.4259
+            },
+            {
+              "path": "app/retrieval/service.py",
+              "symbol": "RetrievalService.invalidate_repository",
+              "structure_type": "method",
+              "start_line": 141,
+              "end_line": 154,
+              "score": 0.4259
+            },
+            {
+              "path": "CodeLens_AI_Part_1_Repository_Ingestion_and_Indexing.md",
+              "symbol": "Deterministic point IDs",
+              "structure_type": "section",
+              "start_line": 502,
+              "end_line": 515,
+              "score": 0.4259
+            }
+          ]
+        },
+        {
+          "id": "q03",
+          "split": "dev",
+          "author": "suggested",
+          "style": "natural",
+          "category": "indexing",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/indexing/repository_indexer.py"
+          ],
+          "expected_symbol": "remove_deleted_files",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_deleted_files_are_removed",
+              "structure_type": "function",
+              "start_line": 379,
+              "end_line": 394,
+              "score": 3.351
+            },
+            {
+              "path": "app/indexing/repository_indexer.py",
+              "symbol": "RepositoryIndexer.remove_deleted_files",
+              "structure_type": "method",
+              "start_line": 231,
+              "end_line": 231,
+              "score": 3.351
+            },
+            {
+              "path": "app/vectorstore/qdrant.py",
+              "symbol": "QdrantVectorStore.delete_file",
+              "structure_type": "method",
+              "start_line": 144,
+              "end_line": 167,
+              "score": 3.351
+            },
+            {
+              "path": "app/indexing/repository_indexer_service.py",
+              "symbol": "RepositoryIndexingService.index_repository",
+              "structure_type": "method",
+              "start_line": 123,
+              "end_line": 151,
+              "score": 3.351
+            },
+            {
+              "path": "CodeLens_AI_Part_2_Technical_memory_of_CodeLens_AI.md",
+              "symbol": "76. Q20. What happens if a repository URL is invalid?",
+              "structure_type": "section",
+              "start_line": 2393,
+              "end_line": 2394,
+              "score": 3.351
+            },
+            {
+              "path": "app/indexing/repository_indexer.py",
+              "symbol": "RepositoryIndexer.remove_deleted_files",
+              "structure_type": "method",
+              "start_line": 194,
+              "end_line": 230,
+              "score": 3.351
+            },
+            {
+              "path": "app/vectorstore/qdrant.py",
+              "symbol": "QdrantVectorStore.delete_stale_chunks",
+              "structure_type": "method",
+              "start_line": 112,
+              "end_line": 138,
+              "score": 3.351
+            },
+            {
+              "path": "CodeLens_AI_Part_1_Repository_Ingestion_and_Indexing.md",
+              "symbol": "13. Deleted File Handling {#13-deleted-file-handling}",
+              "structure_type": "section",
+              "start_line": 783,
+              "end_line": 828,
+              "score": 3.351
+            },
+            {
+              "path": "CodeLens_AI_Part_2_Technical_memory_of_CodeLens_AI.md",
+              "symbol": "36. Cache Invalidation",
+              "structure_type": "section",
+              "start_line": 1167,
+              "end_line": 1202,
+              "score": 3.351
+            },
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_deleted_files_are_removed",
+              "structure_type": "function",
+              "start_line": 343,
+              "end_line": 378,
+              "score": 3.351
+            }
+          ]
+        },
+        {
+          "id": "q04",
+          "split": "dev",
+          "author": "agent",
+          "style": "natural",
+          "category": "indexing",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/indexing/indexer.py"
+          ],
+          "expected_symbol": "should_index",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "app/indexing/indexer.py",
+              "symbol": "indexer.py",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 7,
+              "score": 2.5042
+            },
+            {
+              "path": "app/indexing/metadata.py",
+              "symbol": "metadata.py",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 15,
+              "score": 2.5042
+            },
+            {
+              "path": "tests/generation/test_prompt_builder.py",
+              "symbol": "test_prompt_builder_creates_system_and_user_prompts",
+              "structure_type": "function",
+              "start_line": 4,
+              "end_line": 29,
+              "score": 2.5042
+            },
+            {
+              "path": "CodeLens_AI_Part_1_Repository_Ingestion_and_Indexing.md",
+              "symbol": "Incremental Indexing",
+              "structure_type": "section",
+              "start_line": 1428,
+              "end_line": 1431,
+              "score": 2.5042
+            },
+            {
+              "path": "README.md",
+              "symbol": "\ud83d\udce6 Incremental Indexing",
+              "structure_type": "section",
+              "start_line": 506,
+              "end_line": 541,
+              "score": 2.5042
+            },
+            {
+              "path": "app/indexing/repository_indexer.py",
+              "symbol": "repository_indexer.py",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 11,
+              "score": 2.5042
+            },
+            {
+              "path": "tests/generation/test_prompt_builder.py",
+              "symbol": "test_prompt_builder_contains_grounding_rules",
+              "structure_type": "function",
+              "start_line": 63,
+              "end_line": 107,
+              "score": 2.5042
+            },
+            {
+              "path": "CodeLens_AI_Part_2_Technical_memory_of_CodeLens_AI.md",
+              "symbol": "36. Cache Invalidation",
+              "structure_type": "section",
+              "start_line": 1167,
+              "end_line": 1202,
+              "score": 2.5042
+            },
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_changed_file_deletes_old_vectors_before_indexing",
+              "structure_type": "function",
+              "start_line": 170,
+              "end_line": 204,
+              "score": 2.5042
+            },
+            {
+              "path": "CodeLens_AI_Part_1_Repository_Ingestion_and_Indexing.md",
+              "symbol": "C. Changed file {#c-changed-file}",
+              "structure_type": "section",
+              "start_line": 1008,
+              "end_line": 1029,
+              "score": 2.5042
+            }
+          ]
+        },
+        {
+          "id": "q05",
+          "split": "dev",
+          "author": "agent",
+          "style": "natural",
+          "category": "indexing",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/indexing/metadata.py"
+          ],
+          "expected_symbol": "_save_unlocked",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "app/indexing/metadata.py",
+              "symbol": "IndexMetadataStore._load_unlocked",
+              "structure_type": "method",
+              "start_line": 33,
+              "end_line": 57,
+              "score": -1.7455
+            },
+            {
+              "path": "app/indexing/metadata.py",
+              "symbol": "metadata.py",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 15,
+              "score": -1.7455
+            },
+            {
+              "path": "tests/indexing/test_indexer.py",
+              "symbol": "test_corrupt_json_is_renamed_logged_and_returns_empty",
+              "structure_type": "function",
+              "start_line": 249,
+              "end_line": 263,
+              "score": -1.7455
+            },
+            {
+              "path": "tests/indexing/test_indexer.py",
+              "symbol": "test_atomic_write_failure_preserves_existing_metadata",
+              "structure_type": "function",
+              "start_line": 230,
+              "end_line": 246,
+              "score": -1.7455
+            },
+            {
+              "path": "app/indexing/indexer.py",
+              "symbol": "indexer.py",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 7,
+              "score": -1.7455
+            },
+            {
+              "path": "app/indexing/metadata.py",
+              "symbol": "IndexMetadataStore._save_unlocked",
+              "structure_type": "method",
+              "start_line": 59,
+              "end_line": 81,
+              "score": -1.7455
+            },
+            {
+              "path": "app/indexing/metadata.py",
+              "symbol": "IndexMetadataStore.save",
+              "structure_type": "method",
+              "start_line": 87,
+              "end_line": 92,
+              "score": -1.7455
+            },
+            {
+              "path": "app/indexing/metadata.py",
+              "symbol": "IndexMetadataStore.set_file",
+              "structure_type": "method",
+              "start_line": 94,
+              "end_line": 117,
+              "score": -1.7455
+            },
+            {
+              "path": "app/indexing/metadata.py",
+              "symbol": "IndexMetadataStore.__init__",
+              "structure_type": "method",
+              "start_line": 18,
+              "end_line": 31,
+              "score": -1.7455
+            },
+            {
+              "path": "app/indexing/metadata.py",
+              "symbol": "IndexMetadataStore.load",
+              "structure_type": "method",
+              "start_line": 83,
+              "end_line": 85,
+              "score": -1.7455
+            }
+          ]
+        },
+        {
+          "id": "q06",
+          "split": "dev",
+          "author": "agent",
+          "style": "natural",
+          "category": "indexing",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/vectorstore/qdrant.py",
+            "app/indexing/repository_indexer.py"
+          ],
+          "expected_symbol": "delete_stale_chunks",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_midway_failure_keeps_old_vectors_and_metadata_in_stateful_store",
+              "structure_type": "function",
+              "start_line": 502,
+              "end_line": 521,
+              "score": 1.6476
+            },
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_changed_file_deletes_old_vectors_before_indexing",
+              "structure_type": "function",
+              "start_line": 170,
+              "end_line": 204,
+              "score": 1.6476
+            },
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_changed_file_deletes_old_vectors_before_indexing",
+              "structure_type": "function",
+              "start_line": 205,
+              "end_line": 215,
+              "score": 1.6476
+            },
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_embed_texts_failure_preserves_old_vectors_and_metadata",
+              "structure_type": "function",
+              "start_line": 397,
+              "end_line": 422,
+              "score": 1.6476
+            },
+            {
+              "path": "app/indexing/repository_indexer.py",
+              "symbol": "RepositoryIndexer.index_file",
+              "structure_type": "method",
+              "start_line": 90,
+              "end_line": 122,
+              "score": 1.6476
+            },
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_new_file_is_indexed",
+              "structure_type": "function",
+              "start_line": 106,
+              "end_line": 136,
+              "score": 1.6476
+            },
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_add_points_failure_preserves_old_vectors_and_metadata",
+              "structure_type": "function",
+              "start_line": 425,
+              "end_line": 449,
+              "score": 1.6476
+            },
+            {
+              "path": "app/indexing/repository_indexer.py",
+              "symbol": "RepositoryIndexer.index_file",
+              "structure_type": "method",
+              "start_line": 179,
+              "end_line": 192,
+              "score": 1.6476
+            },
+            {
+              "path": "app/indexing/repository_indexer.py",
+              "symbol": "RepositoryIndexer.index_file",
+              "structure_type": "method",
+              "start_line": 155,
+              "end_line": 178,
+              "score": 1.6476
+            },
+            {
+              "path": "app/core/exceptions.py",
+              "symbol": "RepositoryIndexingInProgressError",
+              "structure_type": "class",
+              "start_line": 21,
+              "end_line": 22,
+              "score": 1.6476
+            }
+          ]
+        },
+        {
+          "id": "q07",
+          "split": "dev",
+          "author": "agent",
+          "style": "natural",
+          "category": "indexing",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/repositories/text_chunker.py"
+          ],
+          "expected_symbol": "TextChunker",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "app/repositories/text_chunker.py",
+              "symbol": "TextChunker.__init__",
+              "structure_type": "method",
+              "start_line": 16,
+              "end_line": 22,
+              "score": 3.1603
+            },
+            {
+              "path": "app/repositories/text_chunker.py",
+              "symbol": "TextChunker.create_chunks",
+              "structure_type": "method",
+              "start_line": 24,
+              "end_line": 52,
+              "score": 3.1603
+            },
+            {
+              "path": "tests/repositories/test_text_chunker.py",
+              "symbol": "test_41_lines_creates_two_overlapping_chunks",
+              "structure_type": "function",
+              "start_line": 53,
+              "end_line": 64,
+              "score": 3.1603
+            },
+            {
+              "path": "tests/repositories/test_text_chunker.py",
+              "symbol": "_lines",
+              "structure_type": "function",
+              "start_line": 23,
+              "end_line": 24,
+              "score": 3.1603
+            },
+            {
+              "path": "app/repositories/text_chunker.py",
+              "symbol": "text_chunker.py",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 11,
+              "score": 3.1603
+            },
+            {
+              "path": "tests/repositories/test_text_chunker.py",
+              "symbol": "test_exactly_40_lines_creates_one_chunk_no_duplicate",
+              "structure_type": "function",
+              "start_line": 44,
+              "end_line": 50,
+              "score": 3.1603
+            },
+            {
+              "path": "tests/repositories/test_text_chunker.py",
+              "symbol": "test_file_under_40_lines_creates_one_chunk",
+              "structure_type": "function",
+              "start_line": 33,
+              "end_line": 41,
+              "score": 3.1603
+            },
+            {
+              "path": "tests/repositories/test_text_chunker.py",
+              "symbol": "test_no_tiny_duplicate_last_chunk_at_boundary",
+              "structure_type": "function",
+              "start_line": 67,
+              "end_line": 73,
+              "score": 3.1603
+            },
+            {
+              "path": "app/repositories/text_chunker.py",
+              "symbol": "TextChunker.create_chunks",
+              "structure_type": "method",
+              "start_line": 53,
+              "end_line": 58,
+              "score": 3.1603
+            },
+            {
+              "path": "tests/repositories/test_text_chunker.py",
+              "symbol": "test_empty_file_creates_no_chunks",
+              "structure_type": "function",
+              "start_line": 27,
+              "end_line": 30,
+              "score": 3.1603
+            }
+          ]
+        },
+        {
+          "id": "q08",
+          "split": "dev",
+          "author": "agent",
+          "style": "natural",
+          "category": "indexing",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/repositories/loader.py"
+          ],
+          "expected_symbol": "_is_secret_file",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "app/repositories/loader.py",
+              "symbol": "RepositoryLoader._is_secret_file",
+              "structure_type": "method",
+              "start_line": 285,
+              "end_line": 294,
+              "score": 0.7567
+            },
+            {
+              "path": "tests/indexing/test_repository_indexing_service.py",
+              "symbol": "test_skipped_file_is_included_in_results",
+              "structure_type": "function",
+              "start_line": 391,
+              "end_line": 402,
+              "score": 0.7567
+            },
+            {
+              "path": "tests/indexing/test_repository_indexing_service.py",
+              "symbol": "test_files_are_discovered_from_repository",
+              "structure_type": "function",
+              "start_line": 134,
+              "end_line": 165,
+              "score": 0.7567
+            },
+            {
+              "path": "CodeLens_AI_Part_1_Repository_Ingestion_and_Indexing.md",
+              "symbol": "File discovery",
+              "structure_type": "section",
+              "start_line": 271,
+              "end_line": 294,
+              "score": 0.7567
+            },
+            {
+              "path": "tests/indexing/test_repository_indexing_service.py",
+              "symbol": "test_skipped_file_is_included_in_results",
+              "structure_type": "function",
+              "start_line": 357,
+              "end_line": 390,
+              "score": 0.7567
+            },
+            {
+              "path": "frontend/src/components/codelens/ExampleQuestions.tsx",
+              "symbol": "ExampleQuestions.tsx",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 9,
+              "score": 0.7567
+            },
+            {
+              "path": "tests/retrieval/test_service.py",
+              "symbol": "FakeRepositoryLoader",
+              "structure_type": "class",
+              "start_line": 11,
+              "end_line": 37,
+              "score": 0.7567
+            },
+            {
+              "path": "app/repositories/loader.py",
+              "symbol": "RepositoryLoader.build_code_files",
+              "structure_type": "method",
+              "start_line": 368,
+              "end_line": 388,
+              "score": 0.7567
+            },
+            {
+              "path": "app/indexing/repository_indexer_service.py",
+              "symbol": "RepositoryIndexingService.index_repository",
+              "structure_type": "method",
+              "start_line": 95,
+              "end_line": 122,
+              "score": 0.7567
+            },
+            {
+              "path": "tests/repositories/test_loader.py",
+              "symbol": "test_discover_files_ignores_build_dirs_lock_files_and_huge_files",
+              "structure_type": "function",
+              "start_line": 662,
+              "end_line": 664,
+              "score": 0.7567
+            }
+          ]
+        },
+        {
+          "id": "q09",
+          "split": "dev",
+          "author": "agent",
+          "style": "natural",
+          "category": "retrieval",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/vectorstore/qdrant.py",
+            "app/retrieval/retriever.py"
+          ],
+          "expected_symbol": "dense_retrieve",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "tests/vectorstore/test_qdrant.py",
+              "symbol": "test_search_filters_by_repository_id",
+              "structure_type": "function",
+              "start_line": 98,
+              "end_line": 129,
+              "score": 0.0913
+            },
+            {
+              "path": "tests/vectorstore/test_qdrant.py",
+              "symbol": "test_add_points_and_search",
+              "structure_type": "function",
+              "start_line": 34,
+              "end_line": 65,
+              "score": 0.0913
+            },
+            {
+              "path": "tests/vectorstore/test_qdrant.py",
+              "symbol": "test_delete_file_removes_matching_points",
+              "structure_type": "function",
+              "start_line": 218,
+              "end_line": 244,
+              "score": 0.0913
+            },
+            {
+              "path": "app/vectorstore/qdrant.py",
+              "symbol": "QdrantVectorStore.search",
+              "structure_type": "method",
+              "start_line": 78,
+              "end_line": 110,
+              "score": 0.0913
+            },
+            {
+              "path": "tests/retrieval/test_reranker.py",
+              "symbol": "test_reranker_sends_query_document_pairs",
+              "structure_type": "function",
+              "start_line": 106,
+              "end_line": 145,
+              "score": 0.0913
+            },
+            {
+              "path": "tests/retrieval/test_retriever.py",
+              "symbol": "test_full_retrieval_pipeline_uses_canonical_ids",
+              "structure_type": "function",
+              "start_line": 180,
+              "end_line": 218,
+              "score": 0.0913
+            },
+            {
+              "path": "tests/retrieval/test_retriever.py",
+              "symbol": "test_dense_results_can_be_converted_to_canonical_ids",
+              "structure_type": "function",
+              "start_line": 68,
+              "end_line": 110,
+              "score": 0.0913
+            },
+            {
+              "path": "frontend/src/routes/about.tsx",
+              "symbol": "about.tsx",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 18,
+              "score": 0.0913
+            },
+            {
+              "path": "tests/retrieval/test_retriever.py",
+              "symbol": "test_bm25_uses_canonical_chunk_ids",
+              "structure_type": "function",
+              "start_line": 13,
+              "end_line": 57,
+              "score": 0.0913
+            },
+            {
+              "path": "tests/vectorstore/test_qdrant.py",
+              "symbol": "test_search_respects_limit",
+              "structure_type": "function",
+              "start_line": 68,
+              "end_line": 95,
+              "score": 0.0913
+            }
+          ]
+        },
+        {
+          "id": "q10",
+          "split": "dev",
+          "author": "agent",
+          "style": "natural",
+          "category": "retrieval",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/retrieval/reranker.py"
+          ],
+          "expected_symbol": "CrossEncoderReranker",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "app/retrieval/reranker.py",
+              "symbol": "CrossEncoderReranker.rerank",
+              "structure_type": "method",
+              "start_line": 14,
+              "end_line": 46,
+              "score": 4.1528
+            },
+            {
+              "path": "tests/retrieval/test_reranker.py",
+              "symbol": "test_reranker_sorts_candidates_by_score",
+              "structure_type": "function",
+              "start_line": 12,
+              "end_line": 55,
+              "score": 4.1528
+            },
+            {
+              "path": "tests/retrieval/test_reranker.py",
+              "symbol": "test_reranker_respects_limit",
+              "structure_type": "function",
+              "start_line": 65,
+              "end_line": 103,
+              "score": 4.1528
+            },
+            {
+              "path": "tests/retrieval/test_reranker.py",
+              "symbol": "test_reranker_sends_query_document_pairs",
+              "structure_type": "function",
+              "start_line": 106,
+              "end_line": 145,
+              "score": 4.1528
+            },
+            {
+              "path": "tests/retrieval/test_rrf.py",
+              "symbol": "test_rrf_rewards_documents_present_in_multiple_lists",
+              "structure_type": "function",
+              "start_line": 22,
+              "end_line": 36,
+              "score": 4.1528
+            },
+            {
+              "path": "tests/retrieval/test_rrf.py",
+              "symbol": "test_rrf_combines_rankings",
+              "structure_type": "function",
+              "start_line": 4,
+              "end_line": 19,
+              "score": 4.1528
+            },
+            {
+              "path": "app/retrieval/retriever.py",
+              "symbol": "Retriever.retrieve",
+              "structure_type": "method",
+              "start_line": 165,
+              "end_line": 208,
+              "score": 4.1528
+            },
+            {
+              "path": "app/generation/prompt_builder.py",
+              "symbol": "PromptBuilder.build",
+              "structure_type": "method",
+              "start_line": 41,
+              "end_line": 43,
+              "score": 4.1528
+            },
+            {
+              "path": "app/generation/prompt_builder.py",
+              "symbol": "PromptBuilder",
+              "structure_type": "class",
+              "start_line": 1,
+              "end_line": 2,
+              "score": 4.1528
+            },
+            {
+              "path": "tests/generation/test_prompt_builder.py",
+              "symbol": "test_prompt_builder_separates_question_from_context",
+              "structure_type": "function",
+              "start_line": 110,
+              "end_line": 135,
+              "score": 4.1528
+            }
+          ]
+        },
+        {
+          "id": "q11",
+          "split": "dev",
+          "author": "agent",
+          "style": "natural",
+          "category": "retrieval",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/retrieval/relevance.py"
+          ],
+          "expected_symbol": "RelevanceGate",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "tests/retrieval/test_retriever.py",
+              "symbol": "test_full_retrieval_pipeline_uses_canonical_ids",
+              "structure_type": "function",
+              "start_line": 180,
+              "end_line": 218,
+              "score": 0.3771
+            },
+            {
+              "path": "app/retrieval/pipeline.py",
+              "symbol": "RetrievalPipeline.run",
+              "structure_type": "method",
+              "start_line": 13,
+              "end_line": 47,
+              "score": 0.3771
+            },
+            {
+              "path": "app/retrieval/pipeline.py",
+              "symbol": "RetrievalPipeline",
+              "structure_type": "class",
+              "start_line": 1,
+              "end_line": 2,
+              "score": 0.3771
+            },
+            {
+              "path": "CodeLens_AI_Part_2_Technical_memory_of_CodeLens_AI.md",
+              "symbol": "Answer",
+              "structure_type": "section",
+              "start_line": 2142,
+              "end_line": 2153,
+              "score": 0.3771
+            },
+            {
+              "path": "app/retrieval/service.py",
+              "symbol": "RetrievalService.build_pipeline",
+              "structure_type": "method",
+              "start_line": 87,
+              "end_line": 125,
+              "score": 0.3771
+            },
+            {
+              "path": "tests/retrieval/test_retriever.py",
+              "symbol": "make_chunk",
+              "structure_type": "function",
+              "start_line": 6,
+              "end_line": 10,
+              "score": 0.3771
+            },
+            {
+              "path": "tests/retrieval/test_retriever.py",
+              "symbol": "test_bm25_uses_canonical_chunk_ids",
+              "structure_type": "function",
+              "start_line": 58,
+              "end_line": 65,
+              "score": 0.3771
+            },
+            {
+              "path": "app/retrieval/service.py",
+              "symbol": "build_pipeline",
+              "structure_type": "function",
+              "start_line": 155,
+              "end_line": 199,
+              "score": 0.3771
+            },
+            {
+              "path": "app/retrieval/retriever.py",
+              "symbol": "Retriever.__init__",
+              "structure_type": "method",
+              "start_line": 51,
+              "end_line": 84,
+              "score": 0.3771
+            },
+            {
+              "path": "app/retrieval/service.py",
+              "symbol": "RetrievalService._load_chunks",
+              "structure_type": "method",
+              "start_line": 60,
+              "end_line": 85,
+              "score": 0.3771
+            }
+          ]
+        },
+        {
+          "id": "q12",
+          "split": "dev",
+          "author": "agent",
+          "style": "natural",
+          "category": "api",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/api/routes.py",
+            "app/indexing/repository_indexer_service.py"
+          ],
+          "expected_symbol": "index_repository",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "tests/indexing/test_indexer.py",
+              "symbol": "test_should_index_when_chunker_version_changes",
+              "structure_type": "function",
+              "start_line": 163,
+              "end_line": 185,
+              "score": 0.5648
+            },
+            {
+              "path": "tests/repositories/test_loader.py",
+              "symbol": "test_same_repository_gets_same_id",
+              "structure_type": "function",
+              "start_line": 16,
+              "end_line": 27,
+              "score": 0.5648
+            },
+            {
+              "path": "tests/indexing/test_repository_indexing_service.py",
+              "symbol": "test_different_repositories_do_not_block_each_other",
+              "structure_type": "function",
+              "start_line": 711,
+              "end_line": 719,
+              "score": 0.5648
+            },
+            {
+              "path": "tests/indexing/test_repository_indexing_service.py",
+              "symbol": "test_concurrent_same_repo_returns_409_and_releases_lock_on_error",
+              "structure_type": "function",
+              "start_line": 635,
+              "end_line": 664,
+              "score": 0.5648
+            },
+            {
+              "path": "tests/indexing/test_indexer.py",
+              "symbol": "test_concurrent_metadata_updates_for_different_repos_both_survive",
+              "structure_type": "function",
+              "start_line": 266,
+              "end_line": 289,
+              "score": 0.5648
+            },
+            {
+              "path": "app/indexing/metadata.py",
+              "symbol": "IndexMetadataStore._load_unlocked",
+              "structure_type": "method",
+              "start_line": 33,
+              "end_line": 57,
+              "score": 0.5648
+            },
+            {
+              "path": "tests/indexing/test_repository_indexing_service.py",
+              "symbol": "test_concurrent_same_repo_returns_409_and_releases_lock_on_error",
+              "structure_type": "function",
+              "start_line": 665,
+              "end_line": 676,
+              "score": 0.5648
+            },
+            {
+              "path": "tests/retrieval/test_service.py",
+              "symbol": "test_build_pipeline_reuses_cached_pipeline",
+              "structure_type": "function",
+              "start_line": 129,
+              "end_line": 166,
+              "score": 0.5648
+            },
+            {
+              "path": "CodeLens_AI_Part_2_Technical_memory_of_CodeLens_AI.md",
+              "symbol": "Answer",
+              "structure_type": "section",
+              "start_line": 2227,
+              "end_line": 2238,
+              "score": 0.5648
+            },
+            {
+              "path": "CodeLens_AI_Part_2_Technical_memory_of_CodeLens_AI.md",
+              "symbol": "36. Cache Invalidation",
+              "structure_type": "section",
+              "start_line": 1167,
+              "end_line": 1202,
+              "score": 0.5648
+            }
+          ]
+        },
+        {
+          "id": "q13",
+          "split": "dev",
+          "author": "agent",
+          "style": "identifier",
+          "category": "api",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/api/dependencies.py"
+          ],
+          "expected_symbol": "get_query_service",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "app/api/dependencies.py",
+              "symbol": "dependencies.py",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 16,
+              "score": 2.6674
+            },
+            {
+              "path": "app/api/dependencies.py",
+              "symbol": "get_query_service",
+              "structure_type": "function",
+              "start_line": 109,
+              "end_line": 136,
+              "score": 2.6674
+            },
+            {
+              "path": "app/api/dependencies.py",
+              "symbol": "get_repository_indexing_service",
+              "structure_type": "function",
+              "start_line": 17,
+              "end_line": 39,
+              "score": 2.6674
+            },
+            {
+              "path": "app/indexing/repository_indexer_service.py",
+              "symbol": "RepositoryIndexingService",
+              "structure_type": "class",
+              "start_line": 18,
+              "end_line": 19,
+              "score": 2.6674
+            },
+            {
+              "path": "app/generation/query_service.py",
+              "symbol": "QueryService",
+              "structure_type": "class",
+              "start_line": 1,
+              "end_line": 4,
+              "score": 2.6674
+            },
+            {
+              "path": "app/generation/query_service.py",
+              "symbol": "QueryService.__init__",
+              "structure_type": "method",
+              "start_line": 5,
+              "end_line": 13,
+              "score": 2.6674
+            },
+            {
+              "path": "app/api/routes.py",
+              "symbol": "routes.py",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 38,
+              "score": 2.6674
+            },
+            {
+              "path": "tests/indexing/test_repository_indexing_service.py",
+              "symbol": "create_service",
+              "structure_type": "function",
+              "start_line": 11,
+              "end_line": 20,
+              "score": 2.6674
+            },
+            {
+              "path": "app/api/routes.py",
+              "symbol": "query_repository",
+              "structure_type": "function",
+              "start_line": 79,
+              "end_line": 101,
+              "score": 2.6674
+            },
+            {
+              "path": "tests/indexing/test_repository_indexing_service.py",
+              "symbol": "test_repository_indexing_service.py",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 10,
+              "score": 2.6674
+            }
+          ]
+        },
+        {
+          "id": "q14",
+          "split": "dev",
+          "author": "agent",
+          "style": "identifier",
+          "category": "config",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/core/config.py"
+          ],
+          "expected_symbol": "Settings",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "app/core/config.py",
+              "symbol": "config.py",
+              "structure_type": "module",
+              "start_line": 26,
+              "end_line": 28,
+              "score": 1.1718
+            },
+            {
+              "path": "app/core/config.py",
+              "symbol": "config.py",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 7,
+              "score": 1.1718
+            },
+            {
+              "path": "app/core/config.py",
+              "symbol": "Settings",
+              "structure_type": "class",
+              "start_line": 8,
+              "end_line": 25,
+              "score": 1.1718
+            },
+            {
+              "path": "app/generation/llm.py",
+              "symbol": "LLMService.__init__",
+              "structure_type": "method",
+              "start_line": 12,
+              "end_line": 25,
+              "score": 1.1718
+            },
+            {
+              "path": "app/vectorstore/qdrant.py",
+              "symbol": "qdrant.py",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 20,
+              "score": 1.1718
+            },
+            {
+              "path": "app/repositories/models.py",
+              "symbol": "models.py",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 10,
+              "score": 1.1718
+            },
+            {
+              "path": "app/generation/llm.py",
+              "symbol": "llm.py",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 9,
+              "score": 1.1718
+            },
+            {
+              "path": "tests/vectorstore/test_qdrant.py",
+              "symbol": "test_chunk_index_payload_index_created_on_existing_collection",
+              "structure_type": "function",
+              "start_line": 132,
+              "end_line": 149,
+              "score": 1.1718
+            },
+            {
+              "path": "app/api/schemas.py",
+              "symbol": "schemas.py",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 5,
+              "score": 1.1718
+            },
+            {
+              "path": "app/vectorstore/qdrant.py",
+              "symbol": "QdrantVectorStore.__init__",
+              "structure_type": "method",
+              "start_line": 23,
+              "end_line": 49,
+              "score": 1.1718
+            }
+          ]
+        },
+        {
+          "id": "q15",
+          "split": "dev",
+          "author": "agent",
+          "style": "identifier",
+          "category": "frontend",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "frontend/src/lib/api.ts"
+          ],
+          "expected_symbol": null,
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "frontend/src/lib/api.ts",
+              "symbol": "api.ts",
+              "structure_type": "module",
+              "start_line": 70,
+              "end_line": 75,
+              "score": 1.7598
+            },
+            {
+              "path": "frontend/src/lib/api.ts",
+              "symbol": "IndexFileResult",
+              "structure_type": "interface",
+              "start_line": 3,
+              "end_line": 7,
+              "score": 1.7598
+            },
+            {
+              "path": "frontend/src/lib/api.ts",
+              "symbol": "api.ts",
+              "structure_type": "module",
+              "start_line": 34,
+              "end_line": 36,
+              "score": 1.7598
+            },
+            {
+              "path": "frontend/src/lib/api.ts",
+              "symbol": "QueryResult",
+              "structure_type": "interface",
+              "start_line": 24,
+              "end_line": 28,
+              "score": 1.7598
+            },
+            {
+              "path": "frontend/src/lib/api.ts",
+              "symbol": "IndexResponse",
+              "structure_type": "interface",
+              "start_line": 8,
+              "end_line": 13,
+              "score": 1.7598
+            },
+            {
+              "path": "frontend/src/lib/api.ts",
+              "symbol": "QueryResponse",
+              "structure_type": "interface",
+              "start_line": 29,
+              "end_line": 33,
+              "score": 1.7598
+            },
+            {
+              "path": "frontend/src/lib/api.ts",
+              "symbol": "api.ts",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 2,
+              "score": 1.7598
+            },
+            {
+              "path": "frontend/src/lib/api.ts",
+              "symbol": "SourceChunk",
+              "structure_type": "interface",
+              "start_line": 14,
+              "end_line": 23,
+              "score": 1.7598
+            },
+            {
+              "path": "frontend/src/lib/config.ts",
+              "symbol": "config.ts",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 7,
+              "score": 1.7598
+            },
+            {
+              "path": "frontend/src/components/codelens/Workspace.tsx",
+              "symbol": "Workspace.tsx",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 19,
+              "score": 1.7598
+            }
+          ]
+        },
+        {
+          "id": "q16",
+          "split": "dev",
+          "author": "agent",
+          "style": "identifier",
+          "category": "tests",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "tests/indexing/test_repository_indexer.py"
+          ],
+          "expected_symbol": "test_midway_failure_keeps_old_vectors_and_metadata_in_stateful_store",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_midway_failure_keeps_old_vectors_and_metadata_in_stateful_store",
+              "structure_type": "function",
+              "start_line": 522,
+              "end_line": 526,
+              "score": 6.0254
+            },
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_midway_failure_keeps_old_vectors_and_metadata_in_stateful_store",
+              "structure_type": "function",
+              "start_line": 502,
+              "end_line": 521,
+              "score": 6.0254
+            },
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_midway_failure_keeps_old_vectors_and_metadata_in_stateful_store",
+              "structure_type": "function",
+              "start_line": 453,
+              "end_line": 478,
+              "score": 6.0254
+            },
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_midway_failure_keeps_old_vectors_and_metadata_in_stateful_store",
+              "structure_type": "function",
+              "start_line": 479,
+              "end_line": 501,
+              "score": 6.0254
+            },
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_add_points_failure_preserves_old_vectors_and_metadata",
+              "structure_type": "function",
+              "start_line": 450,
+              "end_line": 450,
+              "score": 6.0254
+            },
+            {
+              "path": "tests/indexing/test_indexer.py",
+              "symbol": "test_atomic_write_failure_preserves_existing_metadata",
+              "structure_type": "function",
+              "start_line": 230,
+              "end_line": 246,
+              "score": 6.0254
+            },
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_changed_file_deletes_old_vectors_before_indexing",
+              "structure_type": "function",
+              "start_line": 205,
+              "end_line": 215,
+              "score": 6.0254
+            },
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_changed_file_deletes_old_vectors_before_indexing",
+              "structure_type": "function",
+              "start_line": 170,
+              "end_line": 204,
+              "score": 6.0254
+            },
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_deleted_files_are_removed",
+              "structure_type": "function",
+              "start_line": 379,
+              "end_line": 394,
+              "score": 6.0254
+            },
+            {
+              "path": "tests/vectorstore/test_qdrant.py",
+              "symbol": "test_delete_stale_chunks_removes_tail_and_keeps_prefix",
+              "structure_type": "function",
+              "start_line": 152,
+              "end_line": 179,
+              "score": 6.0254
+            }
+          ]
+        },
+        {
+          "id": "q17",
+          "split": "dev",
+          "author": "agent",
+          "style": "natural",
+          "category": "infra",
+          "answerable": false,
+          "difficulty": "easy",
+          "expected_files": [],
+          "expected_symbol": null,
+          "sufficient": false,
+          "chunks": []
+        },
+        {
+          "id": "q18",
+          "split": "dev",
+          "author": "agent",
+          "style": "natural",
+          "category": "api",
+          "answerable": false,
+          "difficulty": "easy",
+          "expected_files": [],
+          "expected_symbol": null,
+          "sufficient": false,
+          "chunks": []
+        },
+        {
+          "id": "q19",
+          "split": "dev",
+          "author": "agent",
+          "style": "natural",
+          "category": "indexing",
+          "answerable": false,
+          "difficulty": "hard",
+          "expected_files": [],
+          "expected_symbol": null,
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "README.md",
+              "symbol": "CodeLens AI",
+              "structure_type": "section",
+              "start_line": 1,
+              "end_line": 10,
+              "score": -0.0236
+            },
+            {
+              "path": "frontend/src/routes/index.tsx",
+              "symbol": "index.tsx",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 20,
+              "score": -0.0236
+            },
+            {
+              "path": "frontend/src/routes/about.tsx",
+              "symbol": "about.tsx",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 18,
+              "score": -0.0236
+            },
+            {
+              "path": "tests/generation/test_prompt_builder.py",
+              "symbol": "test_prompt_builder_creates_system_and_user_prompts",
+              "structure_type": "function",
+              "start_line": 4,
+              "end_line": 29,
+              "score": -0.0236
+            },
+            {
+              "path": "tests/retrieval/test_reranker.py",
+              "symbol": "test_reranker_sends_query_document_pairs",
+              "structure_type": "function",
+              "start_line": 106,
+              "end_line": 145,
+              "score": -0.0236
+            },
+            {
+              "path": "CodeLens_AI_Part_2_Technical_memory_of_CodeLens_AI.md",
+              "symbol": "Answer",
+              "structure_type": "section",
+              "start_line": 2259,
+              "end_line": 2274,
+              "score": -0.0236
+            },
+            {
+              "path": "CodeLens_AI_Part_1_Repository_Ingestion_and_Indexing.md",
+              "symbol": "Incremental Indexing",
+              "structure_type": "section",
+              "start_line": 1428,
+              "end_line": 1431,
+              "score": -0.0236
+            },
+            {
+              "path": "README.md",
+              "symbol": "\u2728 What is CodeLens AI?",
+              "structure_type": "section",
+              "start_line": 11,
+              "end_line": 45,
+              "score": -0.0236
+            },
+            {
+              "path": "CodeLens_AI_Part_2_Technical_memory_of_CodeLens_AI.md",
+              "symbol": "Answer",
+              "structure_type": "section",
+              "start_line": 2193,
+              "end_line": 2224,
+              "score": -0.0236
+            },
+            {
+              "path": "CodeLens_AI_Part_1_Repository_Ingestion_and_Indexing.md",
+              "symbol": "Single Responsibility",
+              "structure_type": "section",
+              "start_line": 1391,
+              "end_line": 1407,
+              "score": -0.0236
+            }
+          ]
+        },
+        {
+          "id": "q20",
+          "split": "dev",
+          "author": "agent",
+          "style": "natural",
+          "category": "off-topic",
+          "answerable": false,
+          "difficulty": "easy",
+          "expected_files": [],
+          "expected_symbol": null,
+          "sufficient": false,
+          "chunks": []
+        }
+      ]
+    },
+    "hybrid+blend": {
+      "metrics": {
+        "total_questions": 20,
+        "answerable_count": 16,
+        "unanswerable_count": 4,
+        "hit@1": {
+          "hits": 6,
+          "total": 16,
+          "pct": 37.5
+        },
+        "hit@3": {
+          "hits": 9,
+          "total": 16,
+          "pct": 56.2
+        },
+        "hit@5": {
+          "hits": 9,
+          "total": 16,
+          "pct": 56.2
+        },
+        "mrr": 0.458,
+        "symbol_hit@5": {
+          "hits": 4,
+          "total": 14,
+          "pct": 28.6
+        },
+        "doc_share@5": 0.36,
+        "refusal_accuracy": {
+          "overall": {
+            "hits": 18,
+            "total": 20,
+            "pct": 90.0
+          },
+          "answerable_not_refused": {
+            "hits": 15,
+            "total": 16,
+            "pct": 93.8
+          },
+          "answerable_wrongly_refused": 1,
+          "unanswerable_refused": {
+            "hits": 3,
+            "total": 4,
+            "pct": 75.0
+          },
+          "by_difficulty": {
+            "easy": {
+              "hits": 3,
+              "total": 3,
+              "pct": 100.0
+            },
+            "hard": {
+              "hits": 0,
+              "total": 1,
+              "pct": 0.0
+            }
+          }
+        },
+        "by_category": {
+          "api": {
+            "hit@5": {
+              "hits": 2,
+              "total": 2,
+              "pct": 100.0
+            },
+            "mrr": 0.667
+          },
+          "config": {
+            "hit@5": {
+              "hits": 0,
+              "total": 1,
+              "pct": 0.0
+            },
+            "mrr": 0.0
+          },
+          "frontend": {
+            "hit@5": {
+              "hits": 0,
+              "total": 1,
+              "pct": 0.0
+            },
+            "mrr": 0.0
+          },
+          "indexing": {
+            "hit@5": {
+              "hits": 5,
+              "total": 8,
+              "pct": 62.5
+            },
+            "mrr": 0.562
+          },
+          "retrieval": {
+            "hit@5": {
+              "hits": 1,
+              "total": 3,
+              "pct": 33.3
+            },
+            "mrr": 0.167
+          },
+          "tests": {
+            "hit@5": {
+              "hits": 1,
+              "total": 1,
+              "pct": 100.0
+            },
+            "mrr": 1.0
+          }
+        },
+        "by_style": {
+          "identifier": {
+            "hit@5": {
+              "hits": 2,
+              "total": 4,
+              "pct": 50.0
+            },
+            "mrr": 0.5
+          },
+          "natural": {
+            "hit@5": {
+              "hits": 7,
+              "total": 12,
+              "pct": 58.3
+            },
+            "mrr": 0.444
+          }
+        }
+      },
+      "questions": [
+        {
+          "id": "q01",
+          "split": "dev",
+          "author": "suggested",
+          "style": "natural",
+          "category": "indexing",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/repositories/loader.py"
+          ],
+          "expected_symbol": "_git_env",
+          "sufficient": false,
+          "chunks": []
+        },
+        {
+          "id": "q02",
+          "split": "dev",
+          "author": "suggested",
+          "style": "natural",
+          "category": "indexing",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/repositories/loader.py"
+          ],
+          "expected_symbol": "_get_repository_id",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "app/retrieval/retriever.py",
+              "symbol": "Retriever.__init__",
+              "structure_type": "method",
+              "start_line": 15,
+              "end_line": 50,
+              "score": 0.4259
+            },
+            {
+              "path": "CodeLens_AI_Part_1_Repository_Ingestion_and_Indexing.md",
+              "symbol": "Deterministic point IDs",
+              "structure_type": "section",
+              "start_line": 502,
+              "end_line": 515,
+              "score": -0.3218
+            }
+          ]
+        },
+        {
+          "id": "q03",
+          "split": "dev",
+          "author": "suggested",
+          "style": "natural",
+          "category": "indexing",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/indexing/repository_indexer.py"
+          ],
+          "expected_symbol": "remove_deleted_files",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_deleted_files_are_removed",
+              "structure_type": "function",
+              "start_line": 379,
+              "end_line": 394,
+              "score": 1.4904
+            },
+            {
+              "path": "app/indexing/repository_indexer.py",
+              "symbol": "RepositoryIndexer.remove_deleted_files",
+              "structure_type": "method",
+              "start_line": 231,
+              "end_line": 231,
+              "score": -1.3447
+            },
+            {
+              "path": "app/indexing/repository_indexer.py",
+              "symbol": "RepositoryIndexer.remove_deleted_files",
+              "structure_type": "method",
+              "start_line": 194,
+              "end_line": 230,
+              "score": 1.2063
+            },
+            {
+              "path": "app/indexing/repository_indexer_service.py",
+              "symbol": "RepositoryIndexingService.index_repository",
+              "structure_type": "method",
+              "start_line": 123,
+              "end_line": 151,
+              "score": 0.0846
+            },
+            {
+              "path": "CodeLens_AI_Part_1_Repository_Ingestion_and_Indexing.md",
+              "symbol": "13. Deleted File Handling {#13-deleted-file-handling}",
+              "structure_type": "section",
+              "start_line": 783,
+              "end_line": 828,
+              "score": 3.351
+            },
+            {
+              "path": "app/vectorstore/qdrant.py",
+              "symbol": "QdrantVectorStore.delete_file",
+              "structure_type": "method",
+              "start_line": 144,
+              "end_line": 167,
+              "score": -1.5546
+            },
+            {
+              "path": "CodeLens_AI_Part_2_Technical_memory_of_CodeLens_AI.md",
+              "symbol": "76. Q20. What happens if a repository URL is invalid?",
+              "structure_type": "section",
+              "start_line": 2393,
+              "end_line": 2394,
+              "score": -0.5916
+            },
+            {
+              "path": "CodeLens_AI_Part_2_Technical_memory_of_CodeLens_AI.md",
+              "symbol": "36. Cache Invalidation",
+              "structure_type": "section",
+              "start_line": 1167,
+              "end_line": 1202,
+              "score": 1.4105
+            },
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_deleted_files_are_removed",
+              "structure_type": "function",
+              "start_line": 343,
+              "end_line": 378,
+              "score": 0.0953
+            },
+            {
+              "path": "app/indexing/metadata.py",
+              "symbol": "IndexMetadataStore.remove_file",
+              "structure_type": "method",
+              "start_line": 119,
+              "end_line": 147,
+              "score": -0.6807
+            }
+          ]
+        },
+        {
+          "id": "q04",
+          "split": "dev",
+          "author": "agent",
+          "style": "natural",
+          "category": "indexing",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/indexing/indexer.py"
+          ],
+          "expected_symbol": "should_index",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "app/indexing/indexer.py",
+              "symbol": "indexer.py",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 7,
+              "score": 0.63
+            },
+            {
+              "path": "CodeLens_AI_Part_1_Repository_Ingestion_and_Indexing.md",
+              "symbol": "Incremental Indexing",
+              "structure_type": "section",
+              "start_line": 1428,
+              "end_line": 1431,
+              "score": 0.0412
+            },
+            {
+              "path": "README.md",
+              "symbol": "\ud83d\udce6 Incremental Indexing",
+              "structure_type": "section",
+              "start_line": 506,
+              "end_line": 541,
+              "score": 0.9453
+            },
+            {
+              "path": "CodeLens_AI_Part_2_Technical_memory_of_CodeLens_AI.md",
+              "symbol": "36. Cache Invalidation",
+              "structure_type": "section",
+              "start_line": 1167,
+              "end_line": 1202,
+              "score": -1.5952
+            },
+            {
+              "path": "CodeLens_AI_Part_2_Technical_memory_of_CodeLens_AI.md",
+              "symbol": "Answer",
+              "structure_type": "section",
+              "start_line": 2193,
+              "end_line": 2224,
+              "score": 2.5042
+            }
+          ]
+        },
+        {
+          "id": "q05",
+          "split": "dev",
+          "author": "agent",
+          "style": "natural",
+          "category": "indexing",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/indexing/metadata.py"
+          ],
+          "expected_symbol": "_save_unlocked",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "app/indexing/metadata.py",
+              "symbol": "IndexMetadataStore._load_unlocked",
+              "structure_type": "method",
+              "start_line": 33,
+              "end_line": 57,
+              "score": -1.7833
+            },
+            {
+              "path": "tests/indexing/test_indexer.py",
+              "symbol": "test_corrupt_json_is_renamed_logged_and_returns_empty",
+              "structure_type": "function",
+              "start_line": 249,
+              "end_line": 263,
+              "score": -1.7455
+            }
+          ]
+        },
+        {
+          "id": "q06",
+          "split": "dev",
+          "author": "agent",
+          "style": "natural",
+          "category": "indexing",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/vectorstore/qdrant.py",
+            "app/indexing/repository_indexer.py"
+          ],
+          "expected_symbol": "delete_stale_chunks",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_changed_file_deletes_old_vectors_before_indexing",
+              "structure_type": "function",
+              "start_line": 170,
+              "end_line": 204,
+              "score": -0.8322
+            },
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_midway_failure_keeps_old_vectors_and_metadata_in_stateful_store",
+              "structure_type": "function",
+              "start_line": 502,
+              "end_line": 521,
+              "score": -1.4793
+            },
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_embed_texts_failure_preserves_old_vectors_and_metadata",
+              "structure_type": "function",
+              "start_line": 397,
+              "end_line": 422,
+              "score": -1.4018
+            },
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_add_points_failure_preserves_old_vectors_and_metadata",
+              "structure_type": "function",
+              "start_line": 425,
+              "end_line": 449,
+              "score": -0.9116
+            },
+            {
+              "path": "CodeLens_AI_Part_1_Repository_Ingestion_and_Indexing.md",
+              "symbol": "Step 2 --- Delete old vectors {#step-2--delete-old-vectors}",
+              "structure_type": "section",
+              "start_line": 692,
+              "end_line": 714,
+              "score": 1.6476
+            },
+            {
+              "path": "README.md",
+              "symbol": "\ud83d\udce6 Incremental Indexing",
+              "structure_type": "section",
+              "start_line": 506,
+              "end_line": 541,
+              "score": -1.6349
+            },
+            {
+              "path": "CodeLens_AI_Part_2_Technical_memory_of_CodeLens_AI.md",
+              "symbol": "Answer",
+              "structure_type": "section",
+              "start_line": 2193,
+              "end_line": 2224,
+              "score": -0.5067
+            }
+          ]
+        },
+        {
+          "id": "q07",
+          "split": "dev",
+          "author": "agent",
+          "style": "natural",
+          "category": "indexing",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/repositories/text_chunker.py"
+          ],
+          "expected_symbol": "TextChunker",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "app/repositories/text_chunker.py",
+              "symbol": "TextChunker.__init__",
+              "structure_type": "method",
+              "start_line": 16,
+              "end_line": 22,
+              "score": 0.4157
+            },
+            {
+              "path": "tests/repositories/test_text_chunker.py",
+              "symbol": "test_41_lines_creates_two_overlapping_chunks",
+              "structure_type": "function",
+              "start_line": 53,
+              "end_line": 64,
+              "score": -0.0605
+            },
+            {
+              "path": "app/repositories/text_chunker.py",
+              "symbol": "text_chunker.py",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 11,
+              "score": 2.577
+            },
+            {
+              "path": "tests/repositories/test_text_chunker.py",
+              "symbol": "test_exactly_40_lines_creates_one_chunk_no_duplicate",
+              "structure_type": "function",
+              "start_line": 44,
+              "end_line": 50,
+              "score": -0.6438
+            },
+            {
+              "path": "README.md",
+              "symbol": "1. Line-based chunking",
+              "structure_type": "section",
+              "start_line": 1209,
+              "end_line": 1212,
+              "score": 3.1603
+            }
+          ]
+        },
+        {
+          "id": "q08",
+          "split": "dev",
+          "author": "agent",
+          "style": "natural",
+          "category": "indexing",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/repositories/loader.py"
+          ],
+          "expected_symbol": "_is_secret_file",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "app/repositories/loader.py",
+              "symbol": "RepositoryLoader.discover_files",
+              "structure_type": "method",
+              "start_line": 296,
+              "end_line": 328,
+              "score": 0.7567
+            },
+            {
+              "path": "tests/repositories/test_loader.py",
+              "symbol": "test_discover_files_skips_secret_files",
+              "structure_type": "function",
+              "start_line": 863,
+              "end_line": 889,
+              "score": -0.918
+            }
+          ]
+        },
+        {
+          "id": "q09",
+          "split": "dev",
+          "author": "agent",
+          "style": "natural",
+          "category": "retrieval",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/vectorstore/qdrant.py",
+            "app/retrieval/retriever.py"
+          ],
+          "expected_symbol": "dense_retrieve",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "tests/vectorstore/test_qdrant.py",
+              "symbol": "test_delete_file_removes_matching_points",
+              "structure_type": "function",
+              "start_line": 218,
+              "end_line": 244,
+              "score": 0.0913
+            },
+            {
+              "path": "app/vectorstore/qdrant.py",
+              "symbol": "QdrantVectorStore.search",
+              "structure_type": "method",
+              "start_line": 78,
+              "end_line": 110,
+              "score": -1.582
+            }
+          ]
+        },
+        {
+          "id": "q10",
+          "split": "dev",
+          "author": "agent",
+          "style": "natural",
+          "category": "retrieval",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/retrieval/reranker.py"
+          ],
+          "expected_symbol": "CrossEncoderReranker",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "README.md",
+              "symbol": "Cross-encoder reranking",
+              "structure_type": "section",
+              "start_line": 103,
+              "end_line": 112,
+              "score": 4.1528
+            },
+            {
+              "path": "README.md",
+              "symbol": "\ud83c\udfaf Step 4 \u2014 Cross-Encoder Reranking",
+              "structure_type": "section",
+              "start_line": 373,
+              "end_line": 396,
+              "score": 1.2771
+            }
+          ]
+        },
+        {
+          "id": "q11",
+          "split": "dev",
+          "author": "agent",
+          "style": "natural",
+          "category": "retrieval",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/retrieval/relevance.py"
+          ],
+          "expected_symbol": "RelevanceGate",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "CodeLens_AI_Part_2_Technical_memory_of_CodeLens_AI.md",
+              "symbol": "7. RetrievalPipeline",
+              "structure_type": "section",
+              "start_line": 264,
+              "end_line": 305,
+              "score": -0.6287
+            },
+            {
+              "path": "CodeLens_AI_Part_2_Technical_memory_of_CodeLens_AI.md",
+              "symbol": "Answer",
+              "structure_type": "section",
+              "start_line": 2227,
+              "end_line": 2238,
+              "score": 0.3771
+            },
+            {
+              "path": "CodeLens_AI_Part_2_Technical_memory_of_CodeLens_AI.md",
+              "symbol": "14. BM25 Document Collection",
+              "structure_type": "section",
+              "start_line": 510,
+              "end_line": 533,
+              "score": -1.4608
+            },
+            {
+              "path": "README.md",
+              "symbol": "Insufficient-evidence handling",
+              "structure_type": "section",
+              "start_line": 129,
+              "end_line": 138,
+              "score": -0.0494
+            }
+          ]
+        },
+        {
+          "id": "q12",
+          "split": "dev",
+          "author": "agent",
+          "style": "natural",
+          "category": "api",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/api/routes.py",
+            "app/indexing/repository_indexer_service.py"
+          ],
+          "expected_symbol": "index_repository",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "CodeLens_AI_Part_2_Technical_memory_of_CodeLens_AI.md",
+              "symbol": "Answer",
+              "structure_type": "section",
+              "start_line": 2227,
+              "end_line": 2238,
+              "score": 0.5648
+            },
+            {
+              "path": "CodeLens_AI_Part_2_Technical_memory_of_CodeLens_AI.md",
+              "symbol": "36. Cache Invalidation",
+              "structure_type": "section",
+              "start_line": 1167,
+              "end_line": 1202,
+              "score": -0.4961
+            },
+            {
+              "path": "app/api/routes.py",
+              "symbol": "index_repository",
+              "structure_type": "function",
+              "start_line": 39,
+              "end_line": 72,
+              "score": -0.3843
+            }
+          ]
+        },
+        {
+          "id": "q13",
+          "split": "dev",
+          "author": "agent",
+          "style": "identifier",
+          "category": "api",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/api/dependencies.py"
+          ],
+          "expected_symbol": "get_query_service",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "app/api/dependencies.py",
+              "symbol": "dependencies.py",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 16,
+              "score": 0.753
+            },
+            {
+              "path": "app/api/dependencies.py",
+              "symbol": "get_query_service",
+              "structure_type": "function",
+              "start_line": 109,
+              "end_line": 136,
+              "score": -0.7586
+            },
+            {
+              "path": "app/api/routes.py",
+              "symbol": "routes.py",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 38,
+              "score": 2.6674
+            },
+            {
+              "path": "app/api/routes.py",
+              "symbol": "query_repository",
+              "structure_type": "function",
+              "start_line": 79,
+              "end_line": 101,
+              "score": 0.2518
+            },
+            {
+              "path": "CodeLens_AI_Part_1_Repository_Ingestion_and_Indexing.md",
+              "symbol": "14. Repository-Level Orchestration --- `repository_indexing_service.py` {#14-repository-level-orchestration--repository_indexing_servicepy}",
+              "structure_type": "section",
+              "start_line": 829,
+              "end_line": 848,
+              "score": 2.4385
+            },
+            {
+              "path": "app/api/routes.py",
+              "symbol": "index_repository",
+              "structure_type": "function",
+              "start_line": 39,
+              "end_line": 72,
+              "score": 0.4723
+            },
+            {
+              "path": "tests/indexing/test_repository_indexing_service.py",
+              "symbol": "test_concurrent_same_repo_returns_409_and_releases_lock_on_error",
+              "structure_type": "function",
+              "start_line": 605,
+              "end_line": 634,
+              "score": -1.7824
+            },
+            {
+              "path": "CodeLens_AI_Part_1_Repository_Ingestion_and_Indexing.md",
+              "symbol": "15. RepositoryIndexer vs RepositoryIndexingService {#15-repositoryindexer-vs-repositoryindexingservice}",
+              "structure_type": "section",
+              "start_line": 893,
+              "end_line": 896,
+              "score": -1.6936
+            }
+          ]
+        },
+        {
+          "id": "q14",
+          "split": "dev",
+          "author": "agent",
+          "style": "identifier",
+          "category": "config",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "app/core/config.py"
+          ],
+          "expected_symbol": "Settings",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "app/vectorstore/qdrant.py",
+              "symbol": "qdrant.py",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 20,
+              "score": 1.1718
+            },
+            {
+              "path": "app/generation/llm.py",
+              "symbol": "llm.py",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 9,
+              "score": -0.8139
+            },
+            {
+              "path": "tests/vectorstore/test_qdrant.py",
+              "symbol": "test_chunk_index_payload_index_created_on_existing_collection",
+              "structure_type": "function",
+              "start_line": 132,
+              "end_line": 149,
+              "score": -1.3963
+            },
+            {
+              "path": "app/repositories/loader.py",
+              "symbol": "loader.py",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 43,
+              "score": 0.3823
+            }
+          ]
+        },
+        {
+          "id": "q15",
+          "split": "dev",
+          "author": "agent",
+          "style": "identifier",
+          "category": "frontend",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "frontend/src/lib/api.ts"
+          ],
+          "expected_symbol": null,
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "CodeLens_AI_Part_2_Technical_memory_of_CodeLens_AI.md",
+              "symbol": "41. Frontend API Layer",
+              "structure_type": "section",
+              "start_line": 1373,
+              "end_line": 1400,
+              "score": 1.7598
+            },
+            {
+              "path": "CodeLens_AI_Part_2_Technical_memory_of_CodeLens_AI.md",
+              "symbol": "Answer",
+              "structure_type": "section",
+              "start_line": 2295,
+              "end_line": 2304,
+              "score": 0.9934
+            }
+          ]
+        },
+        {
+          "id": "q16",
+          "split": "dev",
+          "author": "agent",
+          "style": "identifier",
+          "category": "tests",
+          "answerable": true,
+          "difficulty": null,
+          "expected_files": [
+            "tests/indexing/test_repository_indexer.py"
+          ],
+          "expected_symbol": "test_midway_failure_keeps_old_vectors_and_metadata_in_stateful_store",
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_midway_failure_keeps_old_vectors_and_metadata_in_stateful_store",
+              "structure_type": "function",
+              "start_line": 522,
+              "end_line": 526,
+              "score": -0.6937
+            },
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_midway_failure_keeps_old_vectors_and_metadata_in_stateful_store",
+              "structure_type": "function",
+              "start_line": 453,
+              "end_line": 478,
+              "score": 6.0254
+            },
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_midway_failure_keeps_old_vectors_and_metadata_in_stateful_store",
+              "structure_type": "function",
+              "start_line": 502,
+              "end_line": 521,
+              "score": -1.2886
+            },
+            {
+              "path": "tests/indexing/test_indexer.py",
+              "symbol": "test_atomic_write_failure_preserves_existing_metadata",
+              "structure_type": "function",
+              "start_line": 230,
+              "end_line": 246,
+              "score": 0.995
+            },
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_add_points_failure_preserves_old_vectors_and_metadata",
+              "structure_type": "function",
+              "start_line": 425,
+              "end_line": 449,
+              "score": 3.609
+            },
+            {
+              "path": "tests/indexing/test_repository_indexer.py",
+              "symbol": "test_embed_texts_failure_preserves_old_vectors_and_metadata",
+              "structure_type": "function",
+              "start_line": 397,
+              "end_line": 422,
+              "score": 3.2242
+            }
+          ]
+        },
+        {
+          "id": "q17",
+          "split": "dev",
+          "author": "agent",
+          "style": "natural",
+          "category": "infra",
+          "answerable": false,
+          "difficulty": "easy",
+          "expected_files": [],
+          "expected_symbol": null,
+          "sufficient": false,
+          "chunks": []
+        },
+        {
+          "id": "q18",
+          "split": "dev",
+          "author": "agent",
+          "style": "natural",
+          "category": "api",
+          "answerable": false,
+          "difficulty": "easy",
+          "expected_files": [],
+          "expected_symbol": null,
+          "sufficient": false,
+          "chunks": []
+        },
+        {
+          "id": "q19",
+          "split": "dev",
+          "author": "agent",
+          "style": "natural",
+          "category": "indexing",
+          "answerable": false,
+          "difficulty": "hard",
+          "expected_files": [],
+          "expected_symbol": null,
+          "sufficient": true,
+          "chunks": [
+            {
+              "path": "README.md",
+              "symbol": "CodeLens AI",
+              "structure_type": "section",
+              "start_line": 1,
+              "end_line": 10,
+              "score": -0.5136
+            },
+            {
+              "path": "frontend/src/routes/about.tsx",
+              "symbol": "about.tsx",
+              "structure_type": "module",
+              "start_line": 1,
+              "end_line": 18,
+              "score": -0.4134
+            },
+            {
+              "path": "CodeLens_AI_Part_2_Technical_memory_of_CodeLens_AI.md",
+              "symbol": "Answer",
+              "structure_type": "section",
+              "start_line": 2052,
+              "end_line": 2061,
+              "score": -0.0236
+            },
+            {
+              "path": "README.md",
+              "symbol": "\ud83d\udce6 Incremental Indexing",
+              "structure_type": "section",
+              "start_line": 506,
+              "end_line": 541,
+              "score": -1.7958
             }
           ]
         },
